@@ -48,7 +48,7 @@ typedef struct e_Selector e_Selector;
    machine word -- if bigger than that, or shared, use a pointer. */
 union e_Data {
   int fixnum;			/* small integer */
-  unsigned char chr;		/* FIXME use unicode */
+  unsigned short chr;
   const char *cstring;		/* null-terminated C string */
   FILE *file_ptr;
   double *float64;
@@ -247,7 +247,7 @@ extern e_Script e__char_script;
 e_def_type_predicate (e_is_char, e__char_script)
 
 static INLINE e_Ref
-e_make_char (char chr)
+e_make_char (unsigned short chr)
 {
   e_Ref ref;
   ref.script = &e__char_script;

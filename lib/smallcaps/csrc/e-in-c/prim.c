@@ -122,7 +122,7 @@ fixnum_value (e_Ref ref)
   return ref.data.fixnum;
 }
 
-#define MAX_CHAR 255		/* XXX unicode */
+#define MAX_CHAR 65535
 
 static INLINE int
 char_value (e_Ref ref)
@@ -136,6 +136,8 @@ static e_Ref
 char_add (e_Ref self, e_Ref *args) 
 {
   int sum = self.data.chr + fixnum_value (args[0]);
+  /* FIXME: check overflow */
+  /* XXX Java implementation wraps around instead */
   if (sum < 0 || MAX_CHAR < sum)
     e_throw_cstring ("Out of range");
   return e_make_char (sum);
@@ -147,6 +149,7 @@ char_subtract (e_Ref self, e_Ref *args)
   if (e_is_fixnum (args[0]))
     {
       int diff = self.data.chr - fixnum_value (args[0]);
+      /* FIXME: check overflow */
       if (diff < 0 || MAX_CHAR < diff)
 	e_throw_cstring ("Out of range");
       return e_make_char (diff);
@@ -195,7 +198,7 @@ char_escaped (e_Ref self, e_Ref *args)
     default:
       {
 	char buf[20];
-	if (c < 32 || 255 < c)
+	if (c < 32 || 255 < c)	/* XXX use isprint() or something? */
 	  sprintf (buf, "\\u%x", c);
 	else
 	  sprintf (buf, "%c", c);
