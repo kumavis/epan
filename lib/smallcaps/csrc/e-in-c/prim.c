@@ -449,9 +449,7 @@ static e_Ref
 fixnum_multiply (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
-  int b;
-  if (! e_get_fixnum (&b, args[0])) 
-    e_throw_pair ("XXX Integral coercions not yet implemented", args[0]);
+  int b = fixnum_value (args[0]);
   {
     int64 product = (int64) a * (int64) b;
     int ip = product;
@@ -734,7 +732,7 @@ fixnum_toString (e_Ref self, e_Ref *args)
   if (!(2 <= radix && radix <= 36))
     e_throw_pair ("Unsupported radix", args[0]);
   {
-    char buf [fixnum_bits + 2];
+    char buf[fixnum_bits + 2];
     unparse_int (buf, a, radix);
     return e_make_cstring (e_string_copy (buf));
   }  
@@ -1248,7 +1246,7 @@ e_Script e__flexmap_script;
 
 typedef struct Flexmap_data Flexmap_data;
 struct Flexmap_data {
-  int size;			/* count of associations elements can hold */
+  int size;		 /* count of associations elements can hold, > 0 */
   int occupancy;		/* count of associations stored */
   e_Ref *elements;
   /* Represents a mutable map 
@@ -1334,6 +1332,8 @@ e_make_flexmap (int initial_size)
 {
   e_Ref result;
   Flexmap_data *data = e_malloc (sizeof *data);
+  if (initial_size <= 0)
+    initial_size = 1;
   data->size = initial_size;
   data->occupancy = 0;
   data->elements = e_make_array (2 * initial_size);

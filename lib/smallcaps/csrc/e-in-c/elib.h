@@ -271,15 +271,6 @@ e_make_fixnum (int fixnum)
   return ref;
 }
 
-static INLINE int
-e_get_fixnum (int *value, e_Ref ref)
-{
-  if (&e__fixnum_script != ref.script)
-    return 0;
-  *value = ref.data.fixnum;
-  return 1;
-}
-
 
 /* Float64 */
 
