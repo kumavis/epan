@@ -20,4 +20,57 @@ false
 null
 >('hello size)
 5
+>(stdout print 'hello)
+hellonull
+>(stdout println 'hello)
+hello
+null
+>('hello __printOn stdout)
+hellonull
+>(0 isZero)
+true
+>(-1 isZero)
+false
+>(-1 belowZero)
+true
+>(0 belowZero)
+false
+>(1 belowZero)
+false
+>(-1 aboveZero)
+false
+>(0 aboveZero)
+false
+>(1 aboveZero)
+true
+>(-1 atMostZero)
+true
+>(0 atMostZero)
+true
+>(1 atMostZero)
+false
+>(-1 atLeastZero)
+false
+>(0 atLeastZero)
+true
+>(1 atLeastZero)
+true
+>(define x (makeFlexMap run))
+<flexmap>
+>(x get 'hello 'nope)
+nope
+>(x get 'hello)
+<problem Key not in FlexMap: hello>
+>(x put 'hello 'yup)
+null
+>(x get 'hello)
+yup
+>(x get 'hello 'nope)
+yup
+>(x put 'hello 'whee)
+null
+>(x get 'hello)
+whee
+>(x get 'another)
+<problem Key not in FlexMap: another>
 >

@@ -697,6 +697,7 @@ set_up (void)
   def_safe ("null", e_null);
   def_safe ("false", e_false);
   def_safe ("true", e_true);
+  def_safe ("stdout", e_stdout);
   def_safe ("list", makeList);
   def_safe ("import", 
 	    make_primitive ("<import>", "run/1", import_run));
