@@ -570,7 +570,7 @@ eval (e_Ref expr, e_Ref env)
 
       return apply (eval (first, env), 
 		    car (rest),
-		    eval_each (pair_cdr (rest), env));
+		    eval_each (cdr (rest), env));
     }
 
   e_raise ("Don't know how to eval", expr);
