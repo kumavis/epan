@@ -268,10 +268,10 @@ writer_print (e_Ref self, e_Ref *args)
   FILE *fp = self.data.file_ptr;
   e_Ref arg = args[0];
 
-  if (&e__cstring_script == arg.script)
+  if (e_is_cstring (arg))
     fprintf (fp, "%s", arg.data.cstring);
   else
-    e_print_on (args[0], self);
+    e_print_on (arg, self);
 
   return e_null;
 }
@@ -369,12 +369,8 @@ static e_Ref
 fixnum_add (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
-  int b, sum;
-
-  if (! e_get_fixnum (&b, args[0])) 
-    e_throw_pair ("XXX Integral coercions not yet implemented", args[0]);
-
-  sum = a + b;
+  int b = fixnum_value (args[0]);
+  int sum = a + b;
   /* This depends on int being 2's complement with wraparound. */
   if (((sum ^ a) & (sum ^ b)) < 0)
     e_throw_cstring ("BigInteger not yet implemented");
@@ -399,27 +395,9 @@ fixnum_asChar (e_Ref self, e_Ref *args)
 }
 
 def_fixnum0 (fixnum_asFloat64, e_make_float64 (a))
-
-static e_Ref 
-fixnum_atLeastZero (e_Ref self, e_Ref *args) 
-{
-  int a = self.data.fixnum;
-  return e_make_boolean (a >= 0);
-}
-
-static e_Ref 
-fixnum_atMostZero (e_Ref self, e_Ref *args) 
-{
-  int a = self.data.fixnum;
-  return e_make_boolean (a <= 0);
-}
-
-static e_Ref 
-fixnum_belowZero (e_Ref self, e_Ref *args) 
-{
-  int a = self.data.fixnum;
-  return e_make_boolean (a < 0);
-}
+def_fixnum0 (fixnum_atLeastZero, e_make_boolean (a >= 0))
+def_fixnum0 (fixnum_atMostZero, e_make_boolean (a <= 0))
+def_fixnum0 (fixnum_belowZero, e_make_boolean (a < 0))
 
 def_fixnum0 (fixnum_bitCount, e_make_fixnum (bit_count (a)))
 def_fixnum0 (fixnum_bitLength, e_make_fixnum (bit_length (a)))
@@ -465,12 +443,7 @@ fixnum_floorDivide (e_Ref self, e_Ref *args)
   return e_make_fixnum (numerator / other);
 }
 
-static e_Ref 
-fixnum_isZero (e_Ref self, e_Ref *args) 
-{
-  int a = self.data.fixnum;
-  return e_make_boolean (0 == a);
-}
+def_fixnum0 (fixnum_isZero, e_make_boolean (0 == a))
 
 static e_Ref 
 fixnum_multiply (e_Ref self, e_Ref *args) 
@@ -492,12 +465,8 @@ static e_Ref
 fixnum_subtract (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
-  int b, diff;
-
-  if (! e_get_fixnum (&b, args[0])) 
-    e_throw_pair ("XXX Integral coercions not yet implemented", args[0]);
-
-  diff = a - b;
+  int b = fixnum_value (args[0]);
+  int diff = a - b;
   /* This depends on int being 2's complement with wraparound. */
   if (((a ^ b) & (diff ^ a)) < 0)
     e_throw_cstring ("BigInteger not yet implemented");
@@ -516,14 +485,14 @@ fixnum_printOn (e_Ref self, e_Ref *args)
 static int
 gcd (int a, int b)
 {
-  /* FIXME: handles negatives? */
+  /* CHECKME: handles negatives correctly? */
   while (0 != b)
     {
       int c = a % b;
       a = b;
       b = c;
     }
-  return abs (a);		/* XXX could this ever be INT_MIN? */
+  return abs (a);
 }
 
 static e_Ref 
@@ -531,7 +500,10 @@ fixnum_gcd (e_Ref self, e_Ref *args)
 {
   int a = self.data.fixnum;
   int b = fixnum_value (args[0]);
-  return e_make_fixnum (gcd (a, b));
+  int g = gcd (a, b);
+  if (g < 0)
+    e_throw_cstring ("BigInteger not yet implemented");
+  return e_make_fixnum (g);
 }
 
 static e_Ref 
@@ -667,7 +639,7 @@ fixnum_remainder (e_Ref self, e_Ref *args)
   return e_make_fixnum (a % other);
 }
 
-enum { int_bits = 32 };
+enum { int_bits = 32 };	   /* TODO get this out of limits.h or something */
 
 static e_Ref 
 shift_left (int a, int count)
@@ -725,6 +697,8 @@ fixnum_toByteArray (e_Ref self, e_Ref *args)
   return e_null;
 }
 
+enum { fixnum_bits = 32 };	/* (or 64 for a 64-bit system) */
+
 /* Pre: buffer is big enough to hold any n converted in radix, 
         and 2 <= radix <= 36. */
 static void
@@ -734,7 +708,7 @@ unparse_int (char *buffer, int n, unsigned radix)
   if (n < 0)
     *buffer++ = '-';
   {
-    char stack[32], *sp = stack + 32;
+    char stack[fixnum_bits], *sp = stack + fixnum_bits;
 
     /* First compute the digits in reverse order: */
     if (u == 0)
@@ -747,8 +721,8 @@ unparse_int (char *buffer, int n, unsigned radix)
 	}
 
     /* Now stick them in the buffer: */
-    memcpy (buffer, sp, (stack + 32) - sp);
-    buffer [(stack + 32) - sp] = '\0';
+    memcpy (buffer, sp, (stack + fixnum_bits) - sp);
+    buffer [(stack + fixnum_bits) - sp] = '\0';
   }
 }
 
@@ -760,7 +734,7 @@ fixnum_toString (e_Ref self, e_Ref *args)
   if (!(2 <= radix && radix <= 36))
     e_throw_pair ("Unsupported radix", args[0]);
   {
-    char buf [66];		/* assuming ints have <= 64 bits */
+    char buf [fixnum_bits + 2];
     unparse_int (buf, a, radix);
     return e_make_cstring (e_string_copy (buf));
   }  
