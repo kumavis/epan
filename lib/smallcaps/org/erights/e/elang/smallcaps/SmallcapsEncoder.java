@@ -75,7 +75,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         myMethods = FlexList.fromType(SmallcapsMethod.class);
         myMatcherLabel = -1;
         myNumOperands = myMaxOperands = myNumHandlers = myMaxHandlers = 0;
-        writeOpcode(OP_RETURN, -1, 0);
+ //       writeOpcode(OP_RETURN, -1, 0);
     }
 
 
@@ -140,6 +140,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
      * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#emitMethodHeader(java.lang.String, int)
      */
     public void emitMethodHeader(String verb, int arity) {
+        T.require(myNumOperands == arity, "Compile-time stack mismatch");
         emitContourTop();
         myMethods.push(new SmallcapsMethod(verb, arity, myCodeSize));
     }
@@ -149,6 +150,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
      */
     public void emitMatcherHeader() {
         T.require(-1 == myMatcherLabel, "Multiple matchers defined");
+        T.require(1 == myNumOperands, "Compile-time stack mismatch in matcher");
         emitContourTop();
         myMatcherLabel = myCodeSize;
     }
@@ -314,7 +316,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         if (verbose) trace.println("object " + index + " " + numFields);
         writeWholeNum(index);
         writeWholeNum(numFields);
-        writeOpcode(OP_OBJECT, 1, 0);
+        writeOpcode(OP_OBJECT, -numFields + 1, 0);
     }
 
 
@@ -349,9 +351,21 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     public void emitVariable(int operation, int addressingMode, int index) {
         if (verbose) trace.println("variable " + operation + " " + addressingMode + " " + index);
         writeWholeNum(index);
-        int stackDelta = 
-          (operation == SmallcapsOps.OP_SLOT || 
-            operation == SmallcapsOps.OP_NOUN ? 1 : -1);
+        int stackDelta;
+        switch (operation) {
+            case SmallcapsOps.OP_SLOT:
+            case SmallcapsOps.OP_NOUN:
+                stackDelta = 1;
+                break;
+            case SmallcapsOps.OP_ASSIGN:
+            case SmallcapsOps.OP_BIND:
+            case SmallcapsOps.OP_BIND_SLOT:
+                stackDelta = -1;
+                break;
+            default:
+                T.fail("Unknown variable operation");
+                throw new Error("Can't happen");  // to appease the compiler
+        }
         writeOpcode(operation + addressingMode, stackDelta, 0);
     }
 
@@ -399,13 +413,16 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     private void writeOpcode(int opcode, int deltaOperands, int deltaHandlers) {
         writeByte(opcode);
         myNumOperands -= deltaOperands;
+        T.require(0 <= myNumOperands, "Compile-time stack buggered");
         if (myNumOperands > myMaxOperands) {
             myMaxOperands = myNumOperands;
         }
         myNumHandlers -= deltaHandlers;
+        T.require(0 <= myNumHandlers, "Compile-time handler stack buggered");
         if (myNumHandlers > myMaxHandlers) {
             myMaxHandlers = myNumHandlers;
         }
+        if (verbose) trace.println("  depth = " + myNumOperands);
     }
 
     /**
