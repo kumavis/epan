@@ -25,9 +25,9 @@ static e_Method null_methods[] = {
   { "__printOn/1", null_print_on },
   {NULL}
 };
-e_Script e_null_script;
+e_Script e__null_script;
 
-e_Ref e_null = { &e_null_script };
+e_Ref e_null = { &e__null_script };
 
 
 static e_Ref
@@ -49,7 +49,7 @@ static e_Method cstring_methods[] = {
   { "__printOn/1", cstring_print_on },
   {NULL}
 };
-e_Script e_cstring_script;
+e_Script e__cstring_script;
 
 
 static e_Ref 
@@ -64,7 +64,7 @@ static e_Method boolean_methods[] = {
   { "__printOn/1", boolean_print_on },
   {NULL}
 };
-e_Script e_boolean_script;
+e_Script e__boolean_script;
 
 e_Ref e_true, e_false;
 
@@ -80,7 +80,7 @@ static e_Method char_methods[] = {
   { "__printOn/1", char_print_on },
   {NULL}
 };
-e_Script e_char_script;
+e_Script e__char_script;
 
 
 static e_Ref
@@ -89,9 +89,9 @@ writer_print (e_Ref self, e_Ref *args)
   FILE *fp = self.data.file_ptr;
   e_Ref arg = args[0];
 
-  if (&e_cstring_script == arg.script)
+  if (&e__cstring_script == arg.script)
     fprintf (fp, "%s", arg.data.cstring);
-  else if (&e_char_script == arg.script)
+  else if (&e__char_script == arg.script)
     fprintf (fp, "%c", arg.data.chr);
   else
     e_print_on (args[0], self);
@@ -120,7 +120,7 @@ static e_Method writer_methods[] = {
   { "__printOn/1", writer_print_on },
   {NULL}
 };
-e_Script e_writer_script;
+e_Script e__writer_script;
 
 e_Ref e_stdout;
 e_Ref e_stderr;
@@ -244,7 +244,7 @@ static e_Method fixnum_methods[] = {
   { "__printOn/1", fixnum_print_on },
   {NULL}
 };
-e_Script e_fixnum_script;
+e_Script e__fixnum_script;
 
 
 static e_Script problem_script;
@@ -294,7 +294,6 @@ e_make_array (int size)
 static e_Ref *
 array_grow (e_Ref *array, int size, int new_size)
 {
-  /* TODO: define and use e_realloc */
   e_Ref *result = e_malloc (new_size * sizeof result[0]);
   int i;
   for (i = 0; i < size; ++i)
@@ -305,7 +304,7 @@ array_grow (e_Ref *array, int size, int new_size)
 }
 
 
-e_Script e_flexmap_script;
+e_Script e__flexmap_script;
 
 typedef struct Flexmap_data Flexmap_data;
 struct Flexmap_data {
@@ -398,7 +397,7 @@ e_make_flexmap (int initial_size)
   data->size = initial_size;
   data->occupancy = 0;
   data->elements = e_make_array (2 * initial_size);
-  result.script = &e_flexmap_script;
+  result.script = &e__flexmap_script;
   result.data.other = data;
   return result;
 }
@@ -419,22 +418,22 @@ set_up_prims (void)
   e_make_selector (&e_do_print, "print", 1);
   e_make_selector (&e_do_println, "println", 1);
 
-  e_make_script (&e_null_script, NULL, null_methods);
-  e_make_script (&e_boolean_script, NULL, boolean_methods);
-  e_make_script (&e_char_script, NULL, char_methods);
-  e_make_script (&e_cstring_script, NULL, cstring_methods);
-  e_make_script (&e_fixnum_script, NULL, fixnum_methods);
-  e_make_script (&e_writer_script, NULL, writer_methods);
-  e_make_script (&e_flexmap_script, NULL, flexmap_methods);
+  e_make_script (&e__null_script, NULL, null_methods);
+  e_make_script (&e__boolean_script, NULL, boolean_methods);
+  e_make_script (&e__char_script, NULL, char_methods);
+  e_make_script (&e__cstring_script, NULL, cstring_methods);
+  e_make_script (&e__fixnum_script, NULL, fixnum_methods);
+  e_make_script (&e__writer_script, NULL, writer_methods);
+  e_make_script (&e__flexmap_script, NULL, flexmap_methods);
   e_make_script (&problem_script, NULL, problem_methods);
 
   e_stdout = e_make_writer (stdout);
   e_stderr = e_make_writer (stderr);
 
-  e_true.script = &e_boolean_script;
+  e_true.script = &e__boolean_script;
   e_true.data.fixnum = 1;
 
-  e_false.script = &e_boolean_script;
+  e_false.script = &e__boolean_script;
   e_false.data.fixnum = 0;
 }
 

@@ -185,16 +185,18 @@ e_call_2 (e_Ref receiver, e_Selector *selector, e_Ref arg1, e_Ref arg2)
 
 extern e_Ref e_null;
 
-extern e_Script e_null_script;
+extern e_Script e__null_script;
 
-e_def_type_predicate (is_null, e_null_script)
+e_def_type_predicate (e_is_null, e__null_script)
 
 
 /* Booleans */
 
-extern e_Script e_boolean_script;
+extern e_Script e__boolean_script;
 
 extern e_Ref e_true, e_false;
+
+e_def_type_predicate (e_is_boolean, e__boolean_script)
 
 
 /* Files */
@@ -202,13 +204,13 @@ extern e_Ref e_true, e_false;
 extern e_Ref e_stdout;
 extern e_Ref e_stderr;
 
-extern e_Script e_writer_script;
+extern e_Script e__writer_script;
 
 static INLINE e_Ref
 e_make_writer (FILE *fp)
 {
   e_Ref ref;
-  ref.script = &e_writer_script;
+  ref.script = &e__writer_script;
   ref.data.file_ptr = fp;
   return ref;
 }
@@ -216,14 +218,16 @@ e_make_writer (FILE *fp)
 
 /* C strings */
 
-extern e_Script e_cstring_script;
+extern e_Script e__cstring_script;
+
+e_def_type_predicate (e_is_cstring, e__cstring_script)
 
 /* Pre: 'cstring' is immutable and of indefinite extent. */
 static INLINE e_Ref
 e_make_cstring (const char *cstring)
 {
   e_Ref ref;
-  ref.script = &e_cstring_script;
+  ref.script = &e__cstring_script;
   ref.data.cstring = cstring;
   return ref;
 }
@@ -231,13 +235,15 @@ e_make_cstring (const char *cstring)
 
 /* Characters */
 
-extern e_Script e_char_script;
+extern e_Script e__char_script;
+
+e_def_type_predicate (e_is_char, e__char_script)
 
 static INLINE e_Ref
 e_make_char (char chr)
 {
   e_Ref ref;
-  ref.script = &e_char_script;
+  ref.script = &e__char_script;
   ref.data.chr = chr;
   return ref;
 }
@@ -245,13 +251,15 @@ e_make_char (char chr)
 
 /* Small integers */
 
-extern e_Script e_fixnum_script;
+extern e_Script e__fixnum_script;
+
+e_def_type_predicate (e_is_fixnum, e__fixnum_script)
 
 static INLINE e_Ref 
 e_make_fixnum (int fixnum)
 {
   e_Ref ref;
-  ref.script = &e_fixnum_script;
+  ref.script = &e__fixnum_script;
   ref.data.fixnum = fixnum;
   return ref;
 }
@@ -259,7 +267,7 @@ e_make_fixnum (int fixnum)
 static INLINE int
 e_get_fixnum (int *value, e_Ref ref)
 {
-  if (&e_fixnum_script != ref.script)
+  if (&e__fixnum_script != ref.script)
     return 0;
   *value = ref.data.fixnum;
   return 1;
@@ -274,9 +282,9 @@ e_Ref *e_make_array (int size);
 
 e_Ref e_make_flexmap (int initial_size);
 
-extern e_Script e_flexmap_script;
+extern e_Script e__flexmap_script;
 
-e_def_type_predicate (is_flexmap, e_flexmap_script)
+e_def_type_predicate (e_is_flexmap, e__flexmap_script)
 
 
 /* Printing */

@@ -103,15 +103,15 @@ static e_Method reader_methods[] = {
   { "__printOn/1", reader_print_on },
   {NULL}
 };
-e_Script e_reader_script;
 
 
+/* TODO: make this parallel e_get_char() */
 static INLINE int
 char_value (e_Ref chr)
 {
-  if (is_null (chr))
+  if (e_is_null (chr))
     return EOF;
-  if (&e_char_script != chr.script)
+  if (! e_is_char (chr))
     e_throw_pair ("Not a character", chr);
   return chr.data.chr;
 }
@@ -299,14 +299,14 @@ make_symbol (const char *name)
   return e_make_cstring (e_intern (e_string_copy (name)));
 }
 
-e_def_type_predicate (is_symbol, e_cstring_script)
+#define is_symbol e_is_cstring
 
 static INLINE const char *
 symbol_name (e_Ref ref)
 {
   if (!is_symbol (ref))
     e_throw_pair ("Not a symbol", ref);
-  return ref.data.cstring;
+  return ref.data.cstring;	/* TODO: don't go into the guts like this */
 }
 
 
@@ -537,7 +537,7 @@ eval (e_Ref expr, e_Ref env)
   /* Written in if/then/else style to keep all the Lisp junk here in
      lisp.c (we don't want this stuff in the elib scripts). */
 
-  if (&e_fixnum_script == expr.script)
+  if (e_is_fixnum (expr))
     return expr;
 
   if (is_symbol (expr))
@@ -592,7 +592,7 @@ load (e_Ref in, e_Ref env)
   for (;;) 
     {
       e_Ref expr = read (in);
-      if (is_null (expr))
+      if (e_is_null (expr))
 	return value;
       e_println (e_stdout, expr); /* just for debugging for now */
       value = eval (expr, env);
@@ -662,7 +662,7 @@ repl (e_Ref in, e_Ref out, e_Ref err)
   for (;;) 
     {
       e_Ref expr = read (in);
-      if (is_null (expr))
+      if (e_is_null (expr))
 	break;
       {
 	e_Ref value;
