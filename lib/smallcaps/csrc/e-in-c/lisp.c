@@ -645,13 +645,6 @@ import (const char *filename)
 }
 
 static e_Ref
-importer_print_on (e_Ref self, e_Ref *args)
-{
-  e_print (args[0], e_make_cstring ("<import>"));
-  return e_null;
-}
-
-static e_Ref
 importer_run (e_Ref self, e_Ref *args)
 {
   e_Ref arg = args[0];
@@ -659,16 +652,6 @@ importer_run (e_Ref self, e_Ref *args)
     e_throw_pair ("Bad argument type", arg);
   return import (symbol_name (arg));
 }
-
-static e_Method importer_methods[] = {
-  { "__printOn/1", importer_print_on },
-  { "run/1", importer_run },
-  {NULL}
-};
-static e_Script importer_script;
-
-static e_Ref importer = { &importer_script };
-
 
 
 static e_Ref globals;
@@ -708,7 +691,6 @@ static void
 set_up (void)
 {
   e_make_script (&makeList_script, makeList_exec, makeList_methods);
-  e_make_script (&importer_script, NULL, importer_methods);
   e_make_script (&reader_script, NULL, reader_methods);
   e_make_script (&nil_script, NULL, nil_methods);
   e_make_script (&pair_script, NULL, pair_methods);
@@ -734,8 +716,9 @@ set_up (void)
   def_safe ("true", e_true);
 
   def_safe ("list", makeList);
-  def_safe ("import", importer);
 
+  def_safe ("import", 
+	    make_primitive ("<import>", "run/1", importer_run));
   def_safe ("makeFlexMap", 
 	    make_primitive ("<makeFlexMap>", "run/0", makeFlexMap_run));
   def_safe ("exit", 
