@@ -1,0 +1,4 @@
+This is to be superseded by ../e-in-c/.
+
+(It's not quite superseded yet because this has a feature or two not
+yet implemented there, such as call-site caching.)
