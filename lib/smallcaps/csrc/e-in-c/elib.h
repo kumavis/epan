@@ -323,11 +323,10 @@ e_same (e_Ref ref1, e_Ref ref2)
 
 /* Exception handling.
    Usage:
-      e_Ctx frame;
-      e_TRY(&frame) {
+      e_TRY(frame) {
           stuff_to_try();
-          e_POP_TRY(&frame);
-      } e_CATCH(&frame) {
+          e_POP_TRY(frame);
+      } e_CATCH(frame) {
           somehow_handle(e_thrown_problem);
       }
    Note that the C standard requires you to declare local variables
