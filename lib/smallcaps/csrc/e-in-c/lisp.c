@@ -43,7 +43,7 @@ make_primitive (const char *name, const char *mverb, e_Exec_Func exec_func)
 }
 
 static e_Ref
-do_exit (e_Ref self, e_Ref *args)
+exit_run (e_Ref self, e_Ref *args)
 {
   exit (0);
   return e_null;
@@ -122,7 +122,7 @@ static e_Method reader_methods[] = {
 };
 
 
-/* TODO: make this parallel e_get_char() */
+/* TODO: make this parallel e_get_fixnum() */
 static INLINE int
 char_value (e_Ref chr)
 {
@@ -645,7 +645,7 @@ import (const char *filename)
 }
 
 static e_Ref
-importer_run (e_Ref self, e_Ref *args)
+import_run (e_Ref self, e_Ref *args)
 {
   e_Ref arg = args[0];
   if (!is_symbol (arg))
@@ -714,15 +714,13 @@ set_up (void)
   def_safe ("null", e_null);
   def_safe ("false", e_false);
   def_safe ("true", e_true);
-
   def_safe ("list", makeList);
-
   def_safe ("import", 
-	    make_primitive ("<import>", "run/1", importer_run));
+	    make_primitive ("<import>", "run/1", import_run));
   def_safe ("makeFlexMap", 
 	    make_primitive ("<makeFlexMap>", "run/0", makeFlexMap_run));
   def_safe ("exit", 
-	    make_primitive ("<exit>", "run/0", do_exit));
+	    make_primitive ("<exit>", "run/0", exit_run));
 
   globals = cons (e_make_flexmap (10), safe_env);
 }
