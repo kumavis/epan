@@ -11,8 +11,7 @@
 
 # Parse-error info
 # TODO: We probably should make an object instead.
-# TODO: Actually use these in the parser.
-# TODO: 'foo expected' messages
+# TODO: Consolidate 'foo expected' messages
 
 def nullError(i) :any {
     return [i, [].asSet()]
