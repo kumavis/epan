@@ -112,7 +112,7 @@ char_value (e_Ref chr)
   if (is_null (chr))
     return EOF;
   if (&e_char_script != chr.script)
-    e_throw ("Not a character", chr);
+    e_throw_pair ("Not a character", chr);
   return chr.data.chr;
 }
 
@@ -167,7 +167,7 @@ static e_Ref
 car (e_Ref ref)
 {
   if (!is_pair (ref))
-    e_throw ("Not a pair", ref);
+    e_throw_pair ("Not a pair", ref);
   return pair_car (ref);
 }
 
@@ -175,7 +175,7 @@ static e_Ref
 cdr (e_Ref ref)
 {
   if (!is_pair (ref))
-    e_throw ("Not a pair", ref);
+    e_throw_pair ("Not a pair", ref);
   return pair_cdr (ref);
 }
 
@@ -221,7 +221,7 @@ cons (e_Ref car, e_Ref cdr)
 {
   e_Ref result, *data;
   if (&nil_script != cdr.script && &pair_script != cdr.script)
-    e_throw ("cons only works on lists", cdr);
+    e_throw_pair ("cons only works on lists", cdr);
   data = e_malloc (2 * sizeof data[0]);
   data[0] = car;
   data[1] = cdr;
@@ -305,7 +305,7 @@ static INLINE const char *
 symbol_name (e_Ref ref)
 {
   if (!is_symbol (ref))
-    e_throw ("Not a symbol", ref);
+    e_throw_pair ("Not a symbol", ref);
   return ref.data.cstring;
 }
 
@@ -419,7 +419,7 @@ lookup (e_Ref symbol, e_Ref env)
       if (! e_same (not_found, value))
 	return value;
     }
-  e_throw ("Unbound variable", symbol);
+  e_throw_pair ("Unbound variable", symbol);
   return e_null;		/* appease the compiler */
 }
 
@@ -465,9 +465,9 @@ closure_exec (e_Ref self, e_Selector *selector, e_Ref *args)
 {
   int n = selector->arity;
   if (selector->verb != e_mangle ("run", n))
-    e_throw ("Closures only understand `run'", self);
+    e_throw_pair ("Closures only understand `run'", self);
   if (n != list_length (self.data.refs[1]))
-    e_throw ("Wrong number of arguments", self);
+    e_throw_pair ("Wrong number of arguments", self);
   {
     e_Ref flexmap = e_make_flexmap (n);
     e_Ref env = cons (flexmap, self.data.refs[0]);
@@ -580,7 +580,7 @@ eval (e_Ref expr, e_Ref env)
 		    eval_each (cdr (rest), env));
     }
 
-  e_throw ("Don't know how to eval", expr);
+  e_throw_pair ("Don't know how to eval", expr);
   return e_null;		/* appease the compiler */
 }
 
@@ -594,7 +594,7 @@ load (e_Ref in, e_Ref env)
       e_Ref expr = read (in);
       if (is_null (expr))
 	return value;
-      e_println (e_stdout, expr);
+      e_println (e_stdout, expr); /* just for debugging for now */
       value = eval (expr, env);
     }
 }
@@ -610,11 +610,20 @@ import (const char *filename)
     e_throw_errno ();
   else
     {
-      e_Ref in = e_make_reader (fp);
-      result = load (in, safe_env);
+      int escaping = 0;
+      e_TRY (frame)
+	{
+	  e_Ref in = e_make_reader (fp);
+	  result = load (in, safe_env);
+	  e_POP_TRY (frame);
+	}
+      e_CATCH (frame)
+	escaping = 1;
+
+      fclose (fp);
+      if (escaping)
+	e_throw (e_thrown_problem);
     }
-  /* FIXME: unwind-protect */
-  fclose (fp);
   return result;
 }
 
@@ -630,7 +639,7 @@ importer_run (e_Ref self, e_Ref *args)
 {
   e_Ref arg = args[0];
   if (!is_symbol (arg))
-    e_throw ("Bad argument type", arg);
+    e_throw_pair ("Bad argument type", arg);
   return import (symbol_name (arg));
 }
 

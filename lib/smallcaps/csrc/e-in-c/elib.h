@@ -22,6 +22,9 @@ void *e_malloc (size_t size);
    to trace it). */
 void *e_malloc_atomic (size_t size);
 
+/* Return a heap-allocated copy of a C string. */
+const char *e_string_copy (const char *string);
+
 
 /* The `inline' keyword varies across compilers. */
 #if defined(__GNUC__)
@@ -121,11 +124,8 @@ const char *e_mangle (const char *verb, int arity);
 /* Return a new problem. */
 e_Ref e_make_problem (const char *complaint, e_Ref irritant);
 
-/* Return a heap-allocated copy of a C string. */
-const char *e_string_copy (const char *string);
-
 /* Throw a problem.  'complaint' must have indefinite extent. */
-void e_throw (const char *complaint, e_Ref irritant);
+void e_throw_pair (const char *complaint, e_Ref irritant);
 
 /* Throw 'cstring' as a problem, converting it into an E string. */
 void e_throw_cstring (const char *cstring);
@@ -356,6 +356,9 @@ extern e_Ref e_thrown_problem;
 
 #define e_POP_TRY(frame) \
       e_ctx = (frame).next
+
+/* Throw a problem. */
+void e_throw (e_Ref problem);
 
 
 #endif /* ELIB_H */

@@ -23,8 +23,8 @@ die (e_Ref problem)
 }
 
 /* Throw a problem. */
-static void
-really_throw (e_Ref problem)
+void
+e_throw (e_Ref problem)
 {
   e_Ctx *ctx = e_ctx;
   if (NULL == ctx)
@@ -35,15 +35,15 @@ really_throw (e_Ref problem)
 }
 
 void
-e_throw (const char *complaint, e_Ref irritant)
+e_throw_pair (const char *complaint, e_Ref irritant)
 {
-  really_throw (e_make_problem (complaint, irritant));
+  e_throw (e_make_problem (complaint, irritant));
 }
 
 void
 e_throw_cstring (const char *cstring)
 {
-  really_throw (e_make_cstring (cstring));
+  e_throw (e_make_cstring (cstring));
 }
 
 const char *
@@ -94,8 +94,8 @@ e_call (e_Ref receiver, e_Selector *selector, e_Ref *args)
 static e_Ref
 otherwise_nothing (e_Ref self, e_Selector *selector, e_Ref *args)
 {
-  e_throw ("Unknown method", e_make_cstring (selector->verb));
-  return self;			/* appease the compiler */
+  e_throw_pair ("Unknown method", e_make_cstring (selector->verb));
+  return e_null;		/* appease the compiler */
 }
 
 void
