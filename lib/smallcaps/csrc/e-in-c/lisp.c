@@ -376,11 +376,12 @@ read_list (FILE *in, int c)
   return rest_of_list (in);
 }
 
-static e_Ref keyword_quote;
-static e_Ref keyword_define;
-static e_Ref keyword_lambda;
 static e_Ref keyword_begin;
+static e_Ref keyword_define;
+static e_Ref keyword_eq;
 static e_Ref keyword_if;
+static e_Ref keyword_lambda;
+static e_Ref keyword_quote;
 
 static e_Ref 
 read (FILE *in)
@@ -575,6 +576,9 @@ eval (e_Ref expr, e_Ref env)
 		       env);
 	}
 
+      if (e_same (keyword_eq, first))
+	return e_make_boolean (e_same (car (rest), car (cdr (rest))));
+
       return apply (eval (first, env), 
 		    car (rest),
 		    eval_each (cdr (rest), env));
@@ -682,11 +686,12 @@ set_up (void)
   e_make_selector (&do_put, "put", 2);
 
   not_found = e_make_cstring ("not found");
-  keyword_quote = make_symbol ("quote");
+  keyword_begin  = make_symbol ("begin");
   keyword_define = make_symbol ("define");
+  keyword_eq     = make_symbol ("==");
   keyword_lambda = make_symbol ("lambda");
-  keyword_begin = make_symbol ("begin");
-  keyword_if = make_symbol ("if");
+  keyword_if     = make_symbol ("if");
+  keyword_quote  = make_symbol ("quote");
 
   safe_env = cons (e_make_flexmap (10), nil);
   def_safe ("null", e_null);
