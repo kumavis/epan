@@ -82,7 +82,7 @@ class DataWord {
      * constructor, we can't do better, since a DataWord by itself
      * doesn't know which type to use.
      */
-    inline DataWord(DataWord const & other) :
+    inline DataWord(const DataWord& other) :
         word(other.word)
     {}
 };
@@ -110,7 +110,7 @@ class Ref  {
     /**
      *
      */
-    inline Ref(Ref const & ref) :
+    inline Ref(const Ref& ref) :
         myScript(ref.myScript),
         myData(ref.myData)
     {}
