@@ -1,0 +1,11 @@
+# The infamous Y combinator.
+def Y(F) :any {
+    def callF(g) :any {
+	F(def _(argument) :any { g(g)(argument) })
+    }
+    callF(callF)
+}
+
+# def factorial := Y(def _(f) :any { def _(n) :any {
+#    if (0 == n) { 1 } else { n * f(n - 1) }
+# } })

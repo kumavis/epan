@@ -1,0 +1,65 @@
+# Rational numbers
+
+# Return the components of a rational number.
+def explode(rat) :int[] {
+    [rat.getNumerator(), rat.getDenominator()]
+}
+
+# Make a rational number.
+def makeRational {
+
+    to run(n :int) :any { makeRational(n, 1) }
+
+    to run(numer :int, denom :int) :any {
+	def g := numer.gcd(denom).abs()
+	def [n, d] := 
+	  if (0 <= denom) { 
+	      [numer _/ g, denom _/ g]
+	  } else {
+	      [-numer _/ g, -denom _/ g]
+	  }
+
+	def rational {			# implements PassByCopy
+	    to getCanonicalState() :any { [n, d] }
+
+	    to __printOn(out) { out.print(`<rational $n/$d>`) }
+
+	    to getNumerator()   :int { n }
+	    to getDenominator() :int { d }
+
+	    to multiply(r) :any {
+		def [rn, rd] := explode(r)
+		makeRational(n * rn, d * rd)
+	    }
+	    to divide(r) :any {
+		def [rn, rd] := explode(r)
+		makeRational(n * rd, d * rn)
+	    }
+	    to approxDivide(r) :any {
+		throw("XXX unimplemented")
+	    }
+	    to floorDivide(r) :any {
+		throw("XXX unimplemented")
+	    }
+	    to add(r) :any {
+		def [rn, rd] := explode(r)
+		makeRational(n * rd + d * rn, d * rd)
+	    }
+	    to subtract(r) :any {
+		def [rn, rd] := explode(r)
+		makeRational(n * rd - d * rn, d * rd)
+	    }
+	    to negate() :any {
+		makeRational(-n, d)
+	    }
+	    to abs() :any {
+		if (0 <= n) { rational } else { -rational }
+	    }
+
+	    to compareTo(r) :any {
+		def [rn, rd] := explode(r)
+		(n * rd).compareTo(d * rn)
+	    }
+	}
+    }
+}

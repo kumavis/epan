@@ -1,0 +1,72 @@
+# nines.emaker --- Program to solve the "Nine Nines" problem.
+# Problem described at http://www.itasoftware.com/careers/programmers.php
+# Solution based on the Lisp version at 
+# http://accesscom.com/~darius/hacks/screenfuls/screen2.html
+
+# Return a function, defined recursively as f, but evaluated bottom-up
+# by dynamic programming starting at lowBound.  f should use its `lookup'
+# argument for its recursive calls.  For example,
+#   makeRecurrence(0, def _(fib, n) :any {
+#       if (n < 2) { 1 } else { fib(n-1) + fib(n-2) }
+#   })
+# would make a Fibonacci function that runs in linear time.
+def makeRecurrence(lowBound :int, f) :any {
+    def calculateF(n :(int >= lowBound)) :any {
+	def table := [].diverge()
+	def lookup(k) :any { table[k - lowBound] }
+	for i in lowBound..n { table[i - lowBound] := f(lookup, i) }
+	lookup(n)
+    }
+}
+
+# Because unary minus can be applied at any time (including the very
+# end), we deal explicitly only with absolute values, which are
+# understood to be +/-.
+
+# Return the possible absolute values of an expression with up to n nines.
+# FIXME: we should be using rational numbers.  But then we can't easily
+# make sets of them in E yet, and so we cheat and use float64s.
+def computeNinesValues := makeRecurrence(1, 
+    def _(computeNinesValues, n) :any {
+
+	# Add to answers the absolute values that can result from combining
+	# expressions of up to i nines and j nines using any operator, with
+	# either on the left hand side.
+	def addCombinations(answers, i, j) {
+	    def add(value) { answers.addElement(value) }
+	    for x in computeNinesValues(i) {
+		for y in computeNinesValues(j) {
+		    add(x + y)
+		    add((x - y).abs())
+		    add(x * y)
+		    if (0.0 != y) { add(x / y) }
+		    if (0.0 != x) { add(y / x) }
+		}
+	    }
+	}
+
+	if (1 == n) {
+	    [9.0].asSet()
+	} else {
+	    def answers := [].asSet().diverge()
+	    for j in 1..(n/2).floor() {
+		addCombinations(answers, n - j, j)
+	    }
+	    answers.snapshot()
+	}
+    }
+)
+
+# Return the smallest positive integer not in the (finite) set of float64s.
+def findMissing(set) :int {
+    for n in 1..set.size() {
+	if (! set.contains(n.asFloat64())) {
+	    return n
+	}
+    }
+}
+
+# Return the smallest positive integer not computable with up to n nines.
+def solveNinesPuzzle(n :(int>0)) :(int>0) {
+    findMissing(computeNinesValues(n))
+}

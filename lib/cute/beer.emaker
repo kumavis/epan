@@ -1,0 +1,26 @@
+# Sing the 99-bottles song!
+def drink(out) {
+
+    def bottles(n :int) :String {
+	def numeral := if (0 == n) { "No more" } else { n }
+	def s       := if (1 == n) { "" } else { "s" }
+	`$numeral bottle$s of beer`
+    }
+
+    def singRound(n :int) {
+	out.println(`${bottles(n)} on the wall,`)
+	out.println(`${bottles(n)}...`)
+	if (0 == n) {
+	    out.println(`Go to the store, and buy some more!`)
+	    out.println(`${bottles(99)} on the wall.`)
+	} else {
+	    out.println(`If one of those bottles should happen to fall,`)
+	    out.println(`${bottles(n-1)} on the wall.`)
+	}
+	out.println()
+    }
+    
+    for i in (0..99).descending() { 
+	singRound(i) 
+    }
+}
