@@ -1,6 +1,7 @@
 /* Copyright 2003 Darius Bacon under the terms of the MIT X license
    found at http://www.opensource.org/licenses/mit-license.html */
 
+#include <errno.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -326,9 +327,15 @@ read_atom (e_Ref in, int c)
   *scan = '\0';
   {	/* try to convert it to a number */
     char *end;
-    int number = strtol (token, &end, 10);
-    return end == scan ? e_make_fixnum (number) : make_symbol (token);
-    /* FIXME: really check for error from strtol */
+    int number = (errno = 0, strtol (token, &end, 10));
+    if (end == scan)
+      {
+	if (ERANGE == errno)
+	  e_raise_errno ();
+	return e_make_fixnum (number);
+      }
+    else
+      return make_symbol (token);
   }
 }
 
