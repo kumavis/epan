@@ -15,7 +15,7 @@ static e_Selector do_get;
 static e_Selector do_put;
 
 static e_Ref
-primitive_print_on (e_Ref self, e_Ref *args)
+primitive_printOn (e_Ref self, e_Ref *args)
 {
   e_print (args[0], e_make_cstring (self.data.cstring));
   return e_null;
@@ -27,7 +27,7 @@ make_primitive (const char *name, const char *mverb, e_Exec_Func exec_func)
   e_Script *script = e_malloc (sizeof *script);
   e_Method *methods = e_malloc (3 * sizeof methods[0]);
   methods[0].verb = "__printOn/1";
-  methods[0].exec_func = primitive_print_on;
+  methods[0].exec_func = primitive_printOn;
   methods[1].verb = mverb;
   methods[1].exec_func = exec_func;
   methods[2].verb = NULL;
@@ -116,14 +116,14 @@ peek_char (FILE *in)
 
 
 static e_Ref
-nil_print_on (e_Ref self, e_Ref *args)
+nil_printOn (e_Ref self, e_Ref *args)
 {
   e_print (args[0], e_make_cstring ("()"));
   return e_null;
 }
 
 static e_Method nil_methods[] = {
-  { "__printOn/1", nil_print_on },
+  { "__printOn/1", nil_printOn },
   {NULL}
 };
 static e_Script nil_script;
@@ -178,7 +178,7 @@ pair_cdr_0 (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-pair_print_on (e_Ref self, e_Ref *args) 
+pair_printOn (e_Ref self, e_Ref *args) 
 {
   e_Ref out = args[0];
   e_print (out, e_make_cstring ("("));
@@ -198,7 +198,7 @@ pair_print_on (e_Ref self, e_Ref *args)
 static e_Method pair_methods[] = {
   { "car/0", pair_car_0 },
   { "cdr/0", pair_cdr_0 },
-  { "__printOn/1", pair_print_on },
+  { "__printOn/1", pair_printOn },
   {NULL}
 };
 
@@ -229,7 +229,7 @@ list_length (e_Ref list)
 
 
 static e_Ref
-makeList_print_on (e_Ref self, e_Ref *args)
+makeList_printOn (e_Ref self, e_Ref *args)
 {
   e_print (args[0], e_make_cstring ("<makeList>"));
   return e_null;
@@ -247,7 +247,7 @@ makeList_exec (e_Ref self, e_Selector *selector, e_Ref *args)
 }
 
 static e_Method makeList_methods[] = {
-  { "__printOn/1", makeList_print_on },
+  { "__printOn/1", makeList_printOn },
   {NULL}
 };
 static e_Script makeList_script;
@@ -478,7 +478,7 @@ static e_Script closure_script;
 e_def_type_predicate (is_closure, closure_script)
 
 static e_Ref 
-closure_print_on (e_Ref self, e_Ref *args) 
+closure_printOn (e_Ref self, e_Ref *args) 
 {
   e_Ref out = args[0];
   e_print (out, e_make_cstring ("<closure>"));
@@ -505,7 +505,7 @@ closure_exec (e_Ref self, e_Selector *selector, e_Ref *args)
 }
 
 static e_Method closure_methods[] = {
-  { "__printOn/1", closure_print_on },
+  { "__printOn/1", closure_printOn },
   {NULL}
 };
 

@@ -13,18 +13,18 @@
 
 e_Selector e_do_print;
 e_Selector e_do_println;
-e_Selector e_do_print_on;
+e_Selector e_do_printOn;
 
 
 static e_Ref
-null_print_on (e_Ref self, e_Ref *args)
+null_printOn (e_Ref self, e_Ref *args)
 {
   e_print (args[0], e_make_cstring ("null"));
   return e_null;
 }
 
 static e_Method null_methods[] = {
-  { "__printOn/1", null_print_on },
+  { "__printOn/1", null_printOn },
   {NULL}
 };
 e_Script e__null_script;
@@ -40,7 +40,7 @@ cstring_size (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-cstring_print_on (e_Ref self, e_Ref *args) 
+cstring_printOn (e_Ref self, e_Ref *args) 
 {
   e_print (args[0], self);
   return e_null;
@@ -48,14 +48,14 @@ cstring_print_on (e_Ref self, e_Ref *args)
 
 static e_Method cstring_methods[] = {
   { "size/0", cstring_size },
-  { "__printOn/1", cstring_print_on },
+  { "__printOn/1", cstring_printOn },
   {NULL}
 };
 e_Script e__cstring_script;
 
 
 static e_Ref 
-boolean_print_on (e_Ref self, e_Ref *args) 
+boolean_printOn (e_Ref self, e_Ref *args) 
 {
   e_Ref string = e_make_cstring (self.data.fixnum ? "true" : "false");
   e_print (args[0], string);
@@ -101,7 +101,7 @@ boolean_pick (e_Ref self, e_Ref *args)
 }
 
 static e_Method boolean_methods[] = {
-  { "__printOn/1", boolean_print_on },
+  { "__printOn/1", boolean_printOn },
   { "not/0", boolean_not },
   { "and/1", boolean_and },
   { "or/1", boolean_or },
@@ -164,13 +164,13 @@ char_subtract (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-char_as_integer (e_Ref self, e_Ref *args) 
+char_asInteger (e_Ref self, e_Ref *args) 
 {
   return e_make_fixnum (self.data.chr);
 }
 
 static e_Ref 
-char_compare_to (e_Ref self, e_Ref *args) 
+char_compareTo (e_Ref self, e_Ref *args) 
 {
   int a = self.data.chr;
   int b = char_value (args[0]);
@@ -238,7 +238,7 @@ char_previous (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-char_print_on (e_Ref self, e_Ref *args) 
+char_printOn (e_Ref self, e_Ref *args) 
 {
   e_print (args[0], e_make_cstring ("'"));
   e_print (args[0], char_escaped (self, NULL));
@@ -247,16 +247,16 @@ char_print_on (e_Ref self, e_Ref *args)
 }
 
 static e_Method char_methods[] = {
-  { "__printOn/1", char_print_on },
+  { "__printOn/1", char_printOn },
   { "add/1", char_add },
-  { "asInteger/0", char_as_integer },
+  { "asInteger/0", char_asInteger },
   { "escaped/0", char_escaped },
   { "max/1", char_max },
   { "min/1", char_min },
   { "next/0", char_next },
   { "previous/0", char_previous },
   { "subtract/1", char_subtract },
-  { "compareTo/1", char_compare_to },
+  { "compareTo/1", char_compareTo },
   {NULL}
 };
 e_Script e__char_script;
@@ -285,7 +285,7 @@ writer_println (e_Ref self, e_Ref *args)
 }
 
 static e_Ref
-writer_print_on (e_Ref self, e_Ref *args)
+writer_printOn (e_Ref self, e_Ref *args)
 {
   e_print (args[0], e_make_cstring ("<writer>"));
   return e_null;
@@ -294,7 +294,7 @@ writer_print_on (e_Ref self, e_Ref *args)
 static e_Method writer_methods[] = {
   { "print/1", writer_print },
   { "println/1", writer_println },
-  { "__printOn/1", writer_print_on },
+  { "__printOn/1", writer_printOn },
   {NULL}
 };
 e_Script e__writer_script;
@@ -359,7 +359,7 @@ fixnum_abs (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_above_zero (e_Ref self, e_Ref *args) 
+fixnum_aboveZero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   return e_make_boolean (a > 0);
@@ -382,7 +382,7 @@ fixnum_add (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_approx_divide (e_Ref self, e_Ref *args) 
+fixnum_approxDivide (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   int b = fixnum_value (args[0]);
@@ -390,7 +390,7 @@ fixnum_approx_divide (e_Ref self, e_Ref *args)
 }
 
 static e_Ref
-fixnum_as_char (e_Ref self, e_Ref *args)
+fixnum_asChar (e_Ref self, e_Ref *args)
 {
   int a = self.data.fixnum;
   if (a < 0 || MAX_CHAR < a)
@@ -398,34 +398,34 @@ fixnum_as_char (e_Ref self, e_Ref *args)
   return e_make_char (a);
 }
 
-def_fixnum0 (fixnum_as_float64, e_make_float64 (a))
+def_fixnum0 (fixnum_asFloat64, e_make_float64 (a))
 
 static e_Ref 
-fixnum_at_least_zero (e_Ref self, e_Ref *args) 
+fixnum_atLeastZero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   return e_make_boolean (a >= 0);
 }
 
 static e_Ref 
-fixnum_at_most_zero (e_Ref self, e_Ref *args) 
+fixnum_atMostZero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   return e_make_boolean (a <= 0);
 }
 
 static e_Ref 
-fixnum_below_zero (e_Ref self, e_Ref *args) 
+fixnum_belowZero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   return e_make_boolean (a < 0);
 }
 
-def_fixnum0 (fixnum_bit_count, e_make_fixnum (bit_count (a)))
-def_fixnum0 (fixnum_bit_length, e_make_fixnum (bit_length (a)))
+def_fixnum0 (fixnum_bitCount, e_make_fixnum (bit_count (a)))
+def_fixnum0 (fixnum_bitLength, e_make_fixnum (bit_length (a)))
 
 static e_Ref 
-fixnum_but_not (e_Ref self, e_Ref *args) 
+fixnum_butNot (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   int b = fixnum_value (args[0]);
@@ -433,7 +433,7 @@ fixnum_but_not (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_compare_to (e_Ref self, e_Ref *args) 
+fixnum_compareTo (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   int b = fixnum_value (args[0]);
@@ -441,7 +441,7 @@ fixnum_compare_to (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_floor_divide (e_Ref self, e_Ref *args) 
+fixnum_floorDivide (e_Ref self, e_Ref *args) 
 {
   int64 numerator = self.data.fixnum;
   int other = fixnum_value (args[0]);
@@ -466,7 +466,7 @@ fixnum_floor_divide (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_is_zero (e_Ref self, e_Ref *args) 
+fixnum_isZero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   return e_make_boolean (0 == a);
@@ -505,7 +505,7 @@ fixnum_subtract (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_print_on (e_Ref self, e_Ref *args) 
+fixnum_printOn (e_Ref self, e_Ref *args) 
 {
   char buffer[22];
   sprintf (buffer, "%d", self.data.fixnum);
@@ -535,7 +535,7 @@ fixnum_gcd (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_get_lowest_set_bit (e_Ref self, e_Ref *args) 
+fixnum_getLowestSetBit (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   int result;
@@ -551,7 +551,7 @@ fixnum_get_lowest_set_bit (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_is_NaN (e_Ref self, e_Ref *args) 
+fixnum_isNaN (e_Ref self, e_Ref *args) 
 {
   return e_false;
 }
@@ -591,14 +591,14 @@ fixnum_mod (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_mod_inverse (e_Ref self, e_Ref *args) 
+fixnum_modInverse (e_Ref self, e_Ref *args) 
 {
   e_throw_cstring ("XXX unimplemented method");
   return e_null;
 }
 
 static e_Ref 
-fixnum_mod_pow (e_Ref self, e_Ref *args) 
+fixnum_modPow (e_Ref self, e_Ref *args) 
 {
   e_throw_cstring ("XXX unimplemented method");
   return e_null;
@@ -693,7 +693,7 @@ shift_left (int a, int count)
 }
 
 static e_Ref 
-fixnum_shift_left (e_Ref self, e_Ref *args) 
+fixnum_shiftLeft (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   int other = fixnum_value (args[0]);
@@ -701,7 +701,7 @@ fixnum_shift_left (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_shift_right (e_Ref self, e_Ref *args) 
+fixnum_shiftRight (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   int other = fixnum_value (args[0]);
@@ -719,7 +719,7 @@ fixnum_signum (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_to_byte_array (e_Ref self, e_Ref *args) 
+fixnum_toByteArray (e_Ref self, e_Ref *args) 
 {
   e_throw_cstring ("XXX unimplemented method");
   return e_null;
@@ -753,7 +753,7 @@ unparse_int (char *buffer, int n, unsigned radix)
 }
 
 static e_Ref 
-fixnum_to_string (e_Ref self, e_Ref *args) 
+fixnum_toString (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   int radix = fixnum_value (args[0]);
@@ -767,14 +767,14 @@ fixnum_to_string (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-fixnum_to_string64 (e_Ref self, e_Ref *args) 
+fixnum_toString64 (e_Ref self, e_Ref *args) 
 {
   e_throw_cstring ("XXX unimplemented method");
   return e_null;
 }
 
 static e_Ref 
-fixnum_trunc_divide (e_Ref self, e_Ref *args) 
+fixnum_truncDivide (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
   int other = fixnum_value (args[0]);
@@ -790,31 +790,31 @@ fixnum_xor (e_Ref self, e_Ref *args)
 }
 
 static e_Method fixnum_methods[] = {
-  { "aboveZero/0", fixnum_above_zero },
+  { "aboveZero/0", fixnum_aboveZero },
   { "abs/0", fixnum_abs },
   { "add/1", fixnum_add },
-  { "approxDivide/1", fixnum_approx_divide },
-  { "asChar/0", fixnum_as_char },
-  { "asFloat64/0", fixnum_as_float64 },
-  { "atLeastZero/0", fixnum_at_least_zero },
-  { "atMostZero/0", fixnum_at_most_zero },
-  { "belowZero/0", fixnum_below_zero },
-  { "bitCount/0", fixnum_bit_count },
-  { "bitLength/0", fixnum_bit_length },
-  { "butNot/1", fixnum_but_not },
+  { "approxDivide/1", fixnum_approxDivide },
+  { "asChar/0", fixnum_asChar },
+  { "asFloat64/0", fixnum_asFloat64 },
+  { "atLeastZero/0", fixnum_atLeastZero },
+  { "atMostZero/0", fixnum_atMostZero },
+  { "belowZero/0", fixnum_belowZero },
+  { "bitCount/0", fixnum_bitCount },
+  { "bitLength/0", fixnum_bitLength },
+  { "butNot/1", fixnum_butNot },
   { "ceil/0", identity },
-  { "compareTo/1", fixnum_compare_to },
+  { "compareTo/1", fixnum_compareTo },
   { "floor/0", identity },
-  { "floorDivide/1", fixnum_floor_divide },
+  { "floorDivide/1", fixnum_floorDivide },
   { "gcd/1", fixnum_gcd },
-  { "getLowestSetBit/0", fixnum_get_lowest_set_bit },
-  { "isNaN/0", fixnum_is_NaN },
-  { "isZero/0", fixnum_is_zero },
+  { "getLowestSetBit/0", fixnum_getLowestSetBit },
+  { "isNaN/0", fixnum_isNaN },
+  { "isZero/0", fixnum_isZero },
   { "max/1", fixnum_max },
   { "min/1", fixnum_min },
   { "mod/1", fixnum_mod },
-  { "modInverse/1", fixnum_mod_inverse },
-  { "modPow/2", fixnum_mod_pow },
+  { "modInverse/1", fixnum_modInverse },
+  { "modPow/2", fixnum_modPow },
   { "multiply/1", fixnum_multiply },
   { "negate/0", fixnum_negate },
   { "next/0", fixnum_next },
@@ -824,17 +824,17 @@ static e_Method fixnum_methods[] = {
   { "previous/0", fixnum_previous },
   { "remainder/1", fixnum_remainder },
   { "round/0", identity },
-  { "shiftLeft/1", fixnum_shift_left },
-  { "shiftRight/1", fixnum_shift_right },
+  { "shiftLeft/1", fixnum_shiftLeft },
+  { "shiftRight/1", fixnum_shiftRight },
   { "signum/0", fixnum_signum },
   { "subtract/1", fixnum_subtract },
-  { "toByteArray/0", fixnum_to_byte_array },
-  { "toString/1", fixnum_to_string },
-  { "toString64/0", fixnum_to_string64 },
-  { "truncDivide/1", fixnum_trunc_divide },
+  { "toByteArray/0", fixnum_toByteArray },
+  { "toString/1", fixnum_toString },
+  { "toString64/0", fixnum_toString64 },
+  { "truncDivide/1", fixnum_truncDivide },
   { "truncate/0", identity },
   { "xor/1", fixnum_xor },
-  { "__printOn/1", fixnum_print_on },
+  { "__printOn/1", fixnum_printOn },
   {NULL}
 };
 e_Script e__fixnum_script;
@@ -1008,14 +1008,14 @@ float64_multiply (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-float64_approx_divide (e_Ref self, e_Ref *args) 
+float64_approxDivide (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   return e_make_float64 (a / float64_value (args[0]));
 }
 
 static e_Ref 
-float64_compare_to (e_Ref self, e_Ref *args) 
+float64_compareTo (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   double b = float64_value (args[0]);
@@ -1032,42 +1032,42 @@ float64_compare_to (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-float64_is_zero (e_Ref self, e_Ref *args) 
+float64_isZero (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   return e_make_boolean (0 == a);
 }
 
 static e_Ref 
-float64_below_zero (e_Ref self, e_Ref *args) 
+float64_belowZero (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   return e_make_boolean (a < 0);
 }
 
 static e_Ref 
-float64_above_zero (e_Ref self, e_Ref *args) 
+float64_aboveZero (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   return e_make_boolean (a > 0);
 }
 
 static e_Ref 
-float64_at_most_zero (e_Ref self, e_Ref *args) 
+float64_atMostZero (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   return e_make_boolean (a <= 0);
 }
 
 static e_Ref 
-float64_at_least_zero (e_Ref self, e_Ref *args) 
+float64_atLeastZero (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   return e_make_boolean (a >= 0);
 }
 
 static e_Ref 
-float64_print_on (e_Ref self, e_Ref *args) 
+float64_printOn (e_Ref self, e_Ref *args) 
 {
   char buffer[22];
   sprintf (buffer, "%.16g", *self.data.float64); /* FIXME: must have decimal */
@@ -1076,7 +1076,7 @@ float64_print_on (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-float64_floor_divide (e_Ref self, e_Ref *args) 
+float64_floorDivide (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   double b = float64_value (args[0]);
@@ -1093,14 +1093,14 @@ float64_floor_divide (e_Ref self, e_Ref *args)
 */
 
 static e_Ref 
-float64_is_infinite (e_Ref self, e_Ref *args) 
+float64_isInfinite (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   return e_make_boolean (isinf (a)); /* XXX unportable */
 }
 
 static e_Ref 
-float64_is_NaN (e_Ref self, e_Ref *args) 
+float64_isNaN (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   return e_make_boolean (isnan (a)); /* XXX unportable */
@@ -1117,7 +1117,7 @@ float64_mod (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-float64_mod_pow (e_Ref self, e_Ref *args) 
+float64_modPow (e_Ref self, e_Ref *args) 
 {
   e_throw_cstring ("XXX unimplemented method");
   return e_null;
@@ -1150,7 +1150,7 @@ float64_remainder (e_Ref self, e_Ref *args)
 }
 
 static e_Ref 
-float64_trunc_divide (e_Ref self, e_Ref *args) 
+float64_truncDivide (e_Ref self, e_Ref *args) 
 {
   double a = self.data.float64[0];
   double b = float64_value (args[0]);
@@ -1162,30 +1162,30 @@ float64_trunc_divide (e_Ref self, e_Ref *args)
 }
 
 static e_Method float64_methods[] = {
-  { "aboveZero/0", float64_above_zero },
+  { "aboveZero/0", float64_aboveZero },
   { "abs/0", float64_abs },
   { "acos/0", float64_acos },
   { "add/1", float64_add },
-  { "approxDivide/1", float64_approx_divide },
+  { "approxDivide/1", float64_approxDivide },
   { "asin/0", float64_asin },
-  { "atLeastZero/0", float64_at_least_zero },
-  { "atMostZero/0", float64_at_most_zero },
+  { "atLeastZero/0", float64_atLeastZero },
+  { "atMostZero/0", float64_atMostZero },
   { "atan/0", float64_atan },
   { "atan2/1", float64_atan2 },
-  { "belowZero/0", float64_below_zero },
+  { "belowZero/0", float64_belowZero },
   { "ceil/0", float64_ceil },
-  { "compareTo/1", float64_compare_to },
+  { "compareTo/1", float64_compareTo },
   { "cos/0", float64_cos },
   { "exp/0", float64_exp },
   { "floor/0", float64_floor },
-  { "floorDivide/1", float64_floor_divide },
-  { "isInfinite/0", float64_is_infinite },
-  { "isNaN/0", float64_is_NaN },
-  { "isZero/0", float64_is_zero },
+  { "floorDivide/1", float64_floorDivide },
+  { "isInfinite/0", float64_isInfinite },
+  { "isNaN/0", float64_isNaN },
+  { "isZero/0", float64_isZero },
   { "log/0", float64_log },
   { "max/1", float64_max },
   { "mod/1", float64_mod },
-  { "modPow/2", float64_mod_pow },
+  { "modPow/2", float64_modPow },
   { "min/1", float64_min },
   { "multiply/1", float64_multiply },
   { "negate/0", float64_negate },
@@ -1198,9 +1198,9 @@ static e_Method float64_methods[] = {
   { "sqrt/0", float64_sqrt },
   { "subtract/1", float64_subtract },
   { "tan/0", float64_tan },
-  { "truncDivide/1", float64_trunc_divide },
+  { "truncDivide/1", float64_truncDivide },
   { "truncate/0", float64_truncate },
-  { "__printOn/1", float64_print_on },
+  { "__printOn/1", float64_printOn },
   {NULL}
 };
 e_Script e__float64_script;
@@ -1209,7 +1209,7 @@ e_Script e__float64_script;
 static e_Script problem_script;
 
 static e_Ref 
-problem_print_on (e_Ref self, e_Ref *args) 
+problem_printOn (e_Ref self, e_Ref *args) 
 {
   e_Ref out = args[0];
   e_print (out, e_make_cstring ("<problem "));
@@ -1221,7 +1221,7 @@ problem_print_on (e_Ref self, e_Ref *args)
 }
 
 static e_Method problem_methods[] = {
-  { "__printOn/1", problem_print_on },
+  { "__printOn/1", problem_printOn },
   {NULL}
 };
 
@@ -1293,7 +1293,7 @@ flexmap_find (e_Ref self, e_Ref key)
 }
 
 static e_Ref 
-flexmap_print_on (e_Ref self, e_Ref *args) 
+flexmap_printOn (e_Ref self, e_Ref *args) 
 {
   e_Ref out = args[0];
   e_print (out, e_make_cstring ("<flexmap>"));
@@ -1362,7 +1362,7 @@ e_make_flexmap (int initial_size)
 }
 
 static e_Method flexmap_methods[] = {
-  { "__printOn/1", flexmap_print_on },
+  { "__printOn/1", flexmap_printOn },
   { "get/2", flexmap_get_2 },
   { "get/1", flexmap_get_1 },
   { "put/2", flexmap_put },
@@ -1373,7 +1373,7 @@ static e_Method flexmap_methods[] = {
 static void
 set_up_prims (void)
 {
-  e_make_selector (&e_do_print_on, "__printOn", 1);
+  e_make_selector (&e_do_printOn, "__printOn", 1);
   e_make_selector (&e_do_print, "print", 1);
   e_make_selector (&e_do_println, "println", 1);
 

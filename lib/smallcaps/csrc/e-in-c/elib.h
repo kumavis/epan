@@ -314,7 +314,7 @@ e_def_type_predicate (e_is_flexmap, e__flexmap_script)
 
 /* Printing */
 
-extern e_Selector e_do_print_on;
+extern e_Selector e_do_printOn;
 extern e_Selector e_do_print;
 extern e_Selector e_do_println;
 
@@ -333,7 +333,7 @@ e_println (e_Ref out, e_Ref ref)
 static INLINE e_Ref
 e_print_on (e_Ref ref, e_Ref out)
 {
-  return e_call_1 (ref, &e_do_print_on, out);
+  return e_call_1 (ref, &e_do_printOn, out);
 }
 
 
