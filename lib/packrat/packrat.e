@@ -10,6 +10,56 @@
 # for the theory.
 
 
+# Parse-error info
+# TODO: We probably should make an object instead.
+# TODO: Actually use these in the parser.
+# TODO: 'foo expected' messages
+
+def nullError(stream, i) :any {
+    return [i, [].asSet()]
+}
+
+def failAt(i, msg) :any {
+    return [i, [msg].asSet()]
+}
+
+def joinErrors([i1, msgs1], [i2, msgs2]) :any {
+    if (i1 < i2 || [].asSet() == msgs1) {
+        return [i2, msgs2]
+    } else if (i2 < i1 || [].asSet() == msgs2) {
+        return [i1, msgs1]
+    } else {
+        return [i1, msgs1 | msgs2]
+    }
+}
+
+def formatPosition(stream, i) :String {
+    var line := 1
+    var column := 1
+    for j in 0..!i {
+        if ('\n' == stream[j]) {
+            line += 1
+            column := 1
+        } else {
+            column += 1
+        }
+    }
+    # TODO: show positions as filename:line:column 
+    return `$line:$column`
+}
+
+def showError(stream, [i, msgs], out) :void {
+    def pos := formatPosition(stream, i)
+    if ([].asSet() == msgs) {
+        out.println(`$i: Parse error`)
+    } else {
+        for msg in msgs {
+            out.println(`$i: $msg`)
+        }
+    }
+}
+
+
 # Basic parsing combinators.  
 # 
 # PE stands for Parsing Expression: anything built by these
@@ -21,11 +71,12 @@
 # We represent a stream as a list of character/memo-table pairs.
 # There's an extra sentinel element at the end that holds the memo
 # table for nonterminals applied at the end of input.
-
-# Match the empty string.
-def empty(stream, i) :any {
-    return [null, i]
-}
+#
+# I don't expect anyone to seriously write monadic-style parsers with
+# 'then' and 'yield', just because the notation is so awkward in E
+# (e.g. the example grammar below).  A real parser generator will
+# probably work on grammars expressed in a DSL as quasiliterals, or
+# else with a yacc-style interface.
 
 # Match one literal character, C, and advance past it on success.
 def makeTerminal(c :char) :any {
@@ -39,16 +90,25 @@ def makeTerminal(c :char) :any {
     return terminal
 }
 
-# Match what PE1 matches, followed by PE2, and advance past both.
-def makeSequence2(pe1, pe2) :any {
-    def sequence2(stream, i) :any {
+# The monadic 'return' operator; since that's an E keyword we give it
+# a different name.
+def yield(result) :any {
+    def yielder(stream, i) :any {
+        return [result, i]
+    }
+    return yielder
+}
+
+# The monadic 'bind' operator, also renamed for the same reason.
+def then(pe1, peFunc) :any {
+    def monad(stream, i) :any {
         if (pe1(stream, i) =~ [result1, i1]) {
-            return pe2(stream, i1)
+            return peFunc(result1)(stream, i1)
         } else {
             return null
         }
     }
-    return sequence2
+    return monad
 }
 
 # Match what PE1 or PE2 matches, trying them in order; advance correspondingly.
@@ -121,6 +181,14 @@ def fullParse(pe, string) :boolean {
 
 # Derived combinators for convenience
 
+# Match the empty string.
+def empty := yield(null)
+
+# Match what PE1 matches, followed by PE2, and advance past both.
+def makeSequence2(pe1, pe2) :any {
+    return then(pe1, def _(_) :any { return pe2 })
+}
+
 def seq(pes) :any {
     if ([] == pes) {
         return empty
@@ -145,35 +213,6 @@ def oneOf(chars) :any {
         pes.push(makeTerminal(c))
     }
     return choice(pes.snapshot())
-}
-
-
-# Using and producing parse results.
-# I don't expect anyone to seriously write monadic-style parsers this
-# way, just because the notation is so awkward in E (e.g. the example
-# grammar below).  A 'real' parser generator will probably work on
-# grammars expressed in a DSL as quasiliterals, or maybe with a
-# yacc-style interface.
-
-# The monadic 'bind' operator; since that's an E keyword we call it
-# 'then' instead.
-def then(pe1, peFunc) :any {
-    def monad(stream, i) :any {
-        if (pe1(stream, i) =~ [result1, i1]) {
-            return peFunc(result1)(stream, i1)
-        } else {
-            return null
-        }
-    }
-    return monad
-}
-
-# The monadic 'return' operator.
-def yield(result) :any {
-    def yielder(stream, i) :any {
-        return [result, i]
-    }
-    return yielder
 }
 
 
