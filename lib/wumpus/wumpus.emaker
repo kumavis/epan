@@ -1,5 +1,6 @@
 # Utilities
 
+# Return n promises and their corresponding resolvers.
 def promiseALot(n :(int >= 0)) :any[] {
     def resolvers := [].diverge()
     def refs := [].diverge()
@@ -18,32 +19,40 @@ def map(f, list :any[]) :any[] {
     results.snapshot()
 }
 
+def pickRandom(prng, n :int) :int {
+    (prng.nextDouble() * n).truncate()
+}
+
+def pickRandomElement(prng, list :any[]) :any {
+    list[pickRandom(prng, list.size())]
+}
+
 
 # Caves
 
 def makeCave(name, neighbors) :any {
-    def hazards := [].asSet().diverge()
+    def contents := [].asSet().diverge()
     def cave {
 	to __printOn(out)               { out.print(name) }
 
 	to getName()           :any     { name }
 	to getNeighbors()      :any     { neighbors }
 
-	to getHazards()        :any     { hazards.diverge() }
-	to insert(hazard)               { hazards.addElement(hazard) }
-	to remove(hazard)               { hazards.remove(hazard) }
-	to contains(candidate) :boolean { hazards.contains(candidate) }
+	to getContents()        :any    { contents.diverge() }
+	to insert(thing)                { contents.addElement(thing) }
+	to remove(thing)                { contents.remove(thing) }
+	to contains(candidate) :boolean { contents.contains(candidate) }
     }
 }
 
 
-# Hazards
+# Things (objects that reside in caves)
 
-def nowhere := makeCave("nowhere", [])
+def limbo := makeCave("limbo", [])
 
-def makeHazard(self, warning :String) :any {
-    var here := nowhere
-    def hazard {
+def makeThing(self, warning :String) :any {
+    var here := limbo
+    def thing {
 	to getWarning() :String { warning }
 	to getLocation() :any { here }
 	to moveTo(cave) {
@@ -54,15 +63,12 @@ def makeHazard(self, warning :String) :any {
     }
 }
 
-# FIXME: we'll need to pass a random number generator into this emaker
-def pickRandom(n :int) :int { 1 }
-
-def pickRandomElement(list :any[]) :any {
-    list[pickRandom(list.size())]
+def makeHunter() :any {
+    def hunter extends makeThing(hunter, null) { }
 }
 
-def makeWumpus() :any {
-    def wumpus extends makeHazard(wumpus, "I smell a wumpus!") {
+def makeWumpus(prng) :any {
+    def wumpus extends makeThing(wumpus, "I smell a wumpus!") {
 	to welcomePlayer(player) {
 	    player.notify("... Oops! Bumped a wumpus!")
 	    wumpus.move()
@@ -70,7 +76,7 @@ def makeWumpus() :any {
 	to move() {
 	    def here := wumpus.getLocation()
 	    def candidates := [here] + here.getNeighbors()
-	    wumpus.moveTo(pickRandomElement(candidates))
+	    wumpus.moveTo(pickRandomElement(prng, candidates))
 # 	    def player := wumpus.getLocation().getPlayer()
 # 	    if (null != player) {
 # 		player.notify("Tsk tsk tsk - wumpus got you!")
@@ -81,7 +87,7 @@ def makeWumpus() :any {
 }
 
 def makePit() :any {
-    def pit extends makeHazard(pit, "I feel a draft") {
+    def pit extends makeThing(pit, "I feel a draft") {
 	to welcomePlayer(player) {
 	    player.notify("YYYYIIIIEEEE . . . Fell in pit")
 	    player.die()
@@ -90,7 +96,7 @@ def makePit() :any {
 }
 
 def makeBat() :any {
-    def bat extends makeHazard(bat, "Bats nearby!") {
+    def bat extends makeThing(bat, "Bats nearby!") {
 	to welcomePlayer(player) {
 	    player.notify("ZAP--super bat snatch! Elsewhereville for you!")
 	    player.teleport()
@@ -117,14 +123,14 @@ def makeWorld(var cave) :any {
 		throw("No such neighbor")
 	    }
 	    cave := neighbor
-	    for h in cave.getHazards() {# FIXME: must determine an order
+	    for h in cave.getContents() {# FIXME: must determine an order
 		h.welcomePlayer(player) # FIXME: what if we move
 	    }
 	}
     }
 }
 
-def makeSampleWorld() :any {
+def makeTrivialWorld(prng) :any {
     def A
     def B
     def C
@@ -135,13 +141,13 @@ def makeSampleWorld() :any {
     bind D := makeCave("D", [A, B, C])
 
     makeBat().moveTo(B)
-    makeWumpus().moveTo(C)
+    makeWumpus(prng).moveTo(C)
     makePit().moveTo(D)
 
     makeWorld(A)
 }
 
-def makeDodecahedron() :any {
+def makeDodecahedron(prng) :any {
     def adjacencies := 
       [[ 2,  5,  8],
        [ 1,  3, 10],
@@ -172,9 +178,12 @@ def makeDodecahedron() :any {
 	resolvers[i].resolve(makeCave(name(i), map(cave, adjacencies[i])))
     }
 
-    makeBat().moveTo(caves[1])
-    makeWumpus().moveTo(caves[2])
-    makePit().moveTo(caves[3])
+    def teleport(thing) { 
+	thing.moveTo(pickRandomElement(prng, caves)) 
+    }
+    teleport(makeBat()); teleport(makeBat())
+    teleport(makePit()); teleport(makePit())
+    teleport(makeWumpus(prng))
 
     makeWorld(caves[0])
 }
@@ -235,7 +244,7 @@ def play(world, input, output) {
 	def getWarnings(cave) :any {
 	    def warnings := [].asSet().diverge()
 	    for n in cave.getNeighbors() {
-		for c in n.getHazards() {
+		for c in n.getContents() {
 		    warnings.addElement(c.getWarning())
 		}
 	    }
@@ -312,8 +321,9 @@ arrow or you entering his room.
 ")
 }
 
-def wumpus(input, output) {
+# prng is a pseudo-random number generator like java.util.Random
+def wumpus(input, output, prng) {
     printInstructions(output)
-#    play(makeSampleWorld(), input, output)
-    play(makeDodecahedron(), input, output)
+#    play(makeTrivialWorld(prng), input, output)
+    play(makeDodecahedron(prng), input, output)
 }
