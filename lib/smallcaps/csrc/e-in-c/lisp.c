@@ -66,7 +66,7 @@ reader_read_char (e_Ref self, e_Ref *args)
   if (EOF != chr)
     return e_make_char (chr);
   if (ferror (self.data.file_ptr))
-    e_raise_errno ();
+    e_throw_errno ();
   return e_null;
 }
 
@@ -81,7 +81,7 @@ reader_peek_char (e_Ref self, e_Ref *args)
       return e_make_char (chr);
     }
   if (ferror (self.data.file_ptr))
-    e_raise_errno ();
+    e_throw_errno ();
   return e_null;
 }
 
@@ -92,7 +92,7 @@ reader_read_line (e_Ref self, e_Ref *args)
   if (NULL != fgets (line, sizeof line, self.data.file_ptr))
     return e_make_cstring (e_string_copy (line));
   if (ferror (self.data.file_ptr))
-    e_raise_errno ();
+    e_throw_errno ();
   return e_null;
 }
 
@@ -112,7 +112,7 @@ char_value (e_Ref chr)
   if (is_null (chr))
     return EOF;
   if (&e_char_script != chr.script)
-    e_raise ("Not a character", chr);
+    e_throw ("Not a character", chr);
   return chr.data.chr;
 }
 
@@ -167,7 +167,7 @@ static e_Ref
 car (e_Ref ref)
 {
   if (!is_pair (ref))
-    e_raise ("Not a pair", ref);
+    e_throw ("Not a pair", ref);
   return pair_car (ref);
 }
 
@@ -175,7 +175,7 @@ static e_Ref
 cdr (e_Ref ref)
 {
   if (!is_pair (ref))
-    e_raise ("Not a pair", ref);
+    e_throw ("Not a pair", ref);
   return pair_cdr (ref);
 }
 
@@ -221,7 +221,7 @@ cons (e_Ref car, e_Ref cdr)
 {
   e_Ref result, *data;
   if (&nil_script != cdr.script && &pair_script != cdr.script)
-    e_raise ("cons only works on lists", cdr);
+    e_throw ("cons only works on lists", cdr);
   data = e_malloc (2 * sizeof data[0]);
   data[0] = car;
   data[1] = cdr;
@@ -305,7 +305,7 @@ static INLINE const char *
 symbol_name (e_Ref ref)
 {
   if (!is_symbol (ref))
-    e_raise ("Not a symbol", ref);
+    e_throw ("Not a symbol", ref);
   return ref.data.cstring;
 }
 
@@ -321,7 +321,7 @@ read_atom (e_Ref in, int c)
   while (!is_symbol_terminator (peek_char (in))) 
     {
       if (token + sizeof token <= scan + 1)
-	e_raise_cstring ("Token too long");
+	e_throw_cstring ("Token too long");
       *scan++ = (char) read_char (in);
     }
   *scan = '\0';
@@ -331,7 +331,7 @@ read_atom (e_Ref in, int c)
     if (end == scan)
       {
 	if (ERANGE == errno)
-	  e_raise_errno ();
+	  e_throw_errno ();
 	return e_make_fixnum (number);
       }
     else
@@ -351,7 +351,7 @@ rest_of_list (e_Ref in)
   {
     int c = peek_char (in);
     if (EOF == c) 
-      e_raise_cstring ("Unexpected EOF in list");
+      e_throw_cstring ("Unexpected EOF in list");
     if (')' == c) 
       {
 	read_char (in);
@@ -367,7 +367,7 @@ read_list (e_Ref in, int c)
   skip_blanks (in);
   c = peek_char (in);
   if (EOF == c) 
-    e_raise_cstring ("Unexpected EOF in list");
+    e_throw_cstring ("Unexpected EOF in list");
   if (')' == c) 
     {
       read_char (in);
@@ -397,11 +397,11 @@ read (e_Ref in)
     case '(':	
       return read_list (in, c);
     case ')':	
-      e_raise_cstring ("')' without matching '('"); 
+      e_throw_cstring ("')' without matching '('"); 
       return nil;
     default:
       if (strchr ("\"#[]{}", c)) 
-	e_raise_cstring ("Character reserved for future extensions");
+	e_throw_cstring ("Character reserved for future extensions");
       return read_atom (in, c);
     }
 }
@@ -419,7 +419,7 @@ lookup (e_Ref symbol, e_Ref env)
       if (! e_same (not_found, value))
 	return value;
     }
-  e_raise ("Unbound variable", symbol);
+  e_throw ("Unbound variable", symbol);
   return e_null;		/* appease the compiler */
 }
 
@@ -465,9 +465,9 @@ closure_exec (e_Ref self, e_Selector *selector, e_Ref *args)
 {
   int n = selector->arity;
   if (selector->verb != e_mangle ("run", n))
-    e_raise ("Closures only understand `run'", self);
+    e_throw ("Closures only understand `run'", self);
   if (n != list_length (self.data.refs[1]))
-    e_raise ("Wrong number of arguments", self);
+    e_throw ("Wrong number of arguments", self);
   {
     e_Ref flexmap = e_make_flexmap (n);
     e_Ref env = cons (flexmap, self.data.refs[0]);
@@ -580,7 +580,7 @@ eval (e_Ref expr, e_Ref env)
 		    eval_each (cdr (rest), env));
     }
 
-  e_raise ("Don't know how to eval", expr);
+  e_throw ("Don't know how to eval", expr);
   return e_null;		/* appease the compiler */
 }
 
@@ -607,7 +607,7 @@ import (const char *filename)
   e_Ref result = e_null;
   FILE *fp = fopen (filename, "r");
   if (NULL == fp)
-    e_raise_errno ();
+    e_throw_errno ();
   else
     {
       e_Ref in = e_make_reader (fp);
@@ -630,7 +630,7 @@ importer_run (e_Ref self, e_Ref *args)
 {
   e_Ref arg = args[0];
   if (!is_symbol (arg))
-    e_raise ("Bad argument type", arg);
+    e_throw ("Bad argument type", arg);
   return import (symbol_name (arg));
 }
 
@@ -664,7 +664,7 @@ repl (e_Ref in, e_Ref out, e_Ref err)
 	  }
 	e_EXCEPT (frame)
 	  {
-	    e_println (err, e_raised_problem);
+	    e_println (err, e_thrown_problem);
 	    continue;
 	  }
 	e_println (out, value);

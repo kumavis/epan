@@ -132,12 +132,12 @@ fixnum_add (e_Ref self, e_Ref *args)
   int b, sum;
 
   if (! e_get_fixnum (&b, args[0])) 
-    e_raise ("XXX Integral coercions not yet implemented", args[0]);
+    e_throw ("XXX Integral coercions not yet implemented", args[0]);
 
   sum = a + b;
   /* This depends on int being 2's complement with wraparound. */
   if (((sum ^ a) & (sum ^ b)) < 0)
-    e_raise_cstring ("BigInteger not yet implemented");
+    e_throw_cstring ("BigInteger not yet implemented");
   return e_make_fixnum (sum);
 }
 
@@ -148,12 +148,12 @@ fixnum_subtract (e_Ref self, e_Ref *args)
   int b, diff;
 
   if (! e_get_fixnum (&b, args[0])) 
-    e_raise ("XXX Integral coercions not yet implemented", args[0]);
+    e_throw ("XXX Integral coercions not yet implemented", args[0]);
 
   diff = a - b;
   /* This depends on int being 2's complement with wraparound. */
   if (((a ^ b) & (diff ^ a)) < 0)
-    e_raise_cstring ("BigInteger not yet implemented");
+    e_throw_cstring ("BigInteger not yet implemented");
   return e_make_fixnum (diff);
 }
 
@@ -165,12 +165,12 @@ fixnum_multiply (e_Ref self, e_Ref *args)
   int a = self.data.fixnum;
   int b;
   if (! e_get_fixnum (&b, args[0])) 
-    e_raise ("XXX Integral coercions not yet implemented", args[0]);
+    e_throw ("XXX Integral coercions not yet implemented", args[0]);
   {
     int64 product = (int64) a * (int64) b;
     int ip = product;
     if (product != (int64) ip)
-      e_raise_cstring ("BigInteger not yet implemented");
+      e_throw_cstring ("BigInteger not yet implemented");
     return e_make_fixnum (ip);
   }
 }
@@ -181,7 +181,7 @@ fixnum_compare_to (e_Ref self, e_Ref *args)
   int a = self.data.fixnum;
   int b;
   if (! e_get_fixnum (&b, args[0])) 
-    e_raise ("XXX Integral coercions not yet implemented", args[0]);
+    e_throw ("XXX Integral coercions not yet implemented", args[0]);
 
   return e_make_fixnum (a < b ? -1 : a == b ? 0 : 1);
 }
@@ -357,7 +357,7 @@ flexmap_get_1 (e_Ref self, e_Ref *args)
   e_Ref *pvalue = flexmap_find (self, key);
   if (NULL != pvalue)
     return *pvalue;
-  e_raise ("Key not in FlexMap", key);
+  e_throw ("Key not in FlexMap", key);
   return e_null;
 }
 

@@ -10,7 +10,7 @@
 #include "elib.h"
 
 e_Ctx *e_ctx;
-e_Ref e_raised_problem;
+e_Ref e_thrown_problem;
 
 /* Complain and exit. */
 static void
@@ -24,26 +24,26 @@ die (e_Ref problem)
 
 /* Throw a problem. */
 static void
-really_raise (e_Ref problem)
+really_throw (e_Ref problem)
 {
   e_Ctx *ctx = e_ctx;
   if (NULL == ctx)
     die (problem);
-  e_raised_problem = problem;
+  e_thrown_problem = problem;
   e_ctx = ctx->next;
   longjmp (ctx->state, 1);
 }
 
 void
-e_raise (const char *complaint, e_Ref irritant)
+e_throw (const char *complaint, e_Ref irritant)
 {
-  really_raise (e_make_problem (complaint, irritant));
+  really_throw (e_make_problem (complaint, irritant));
 }
 
 void
-e_raise_cstring (const char *cstring)
+e_throw_cstring (const char *cstring)
 {
-  really_raise (e_make_cstring (cstring));
+  really_throw (e_make_cstring (cstring));
 }
 
 const char *
@@ -55,9 +55,9 @@ e_string_copy (const char *string)
 }
 
 void
-e_raise_errno (void)
+e_throw_errno (void)
 {
-  e_raise_cstring (e_string_copy (strerror (errno)));
+  e_throw_cstring (e_string_copy (strerror (errno)));
 }
 
 void *
@@ -65,7 +65,7 @@ e_malloc_atomic (size_t size)
 {
   void *p = GC_MALLOC_ATOMIC (size);
   if (NULL == p && 0 != size)
-    e_raise_errno ();
+    e_throw_errno ();
   return p;
 }
 
@@ -74,7 +74,7 @@ e_malloc (size_t size)
 {
   void *p = GC_MALLOC (size);
   if (NULL == p && 0 != size)
-    e_raise_errno ();
+    e_throw_errno ();
   return p;
 }
 
@@ -94,7 +94,7 @@ e_call (e_Ref receiver, e_Selector *selector, e_Ref *args)
 static e_Ref
 otherwise_nothing (e_Ref self, e_Selector *selector, e_Ref *args)
 {
-  e_raise ("Unknown method", e_make_cstring (selector->verb));
+  e_throw ("Unknown method", e_make_cstring (selector->verb));
   return self;			/* appease the compiler */
 }
 

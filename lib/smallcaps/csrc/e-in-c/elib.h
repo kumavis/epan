@@ -110,13 +110,13 @@ e_Ref e_make_problem (const char *complaint, e_Ref irritant);
 const char *e_string_copy (const char *string);
 
 /* Throw a problem.  'complaint' must have indefinite extent. */
-void e_raise (const char *complaint, e_Ref irritant);
+void e_throw (const char *complaint, e_Ref irritant);
 
 /* Throw 'cstring' as a problem, converting it into an E string. */
-void e_raise_cstring (const char *cstring);
+void e_throw_cstring (const char *cstring);
 
 /* Throw an error according to the last C library error code in errno. */
-void e_raise_errno (void);
+void e_throw_errno (void);
 
 /* Perform a call. */
 e_Ref e_call (e_Ref receiver, e_Selector *selector, e_Ref *args);
@@ -311,7 +311,7 @@ void *e_malloc_atomic (size_t size);
 
 /* Initialize the E system.  Must be called before any other e_foo()
    functions (except you may call the interner functions first, if you
-   wish -- actually no you can't, because they might raise an
+   wish -- actually no you can't, because they might throw an
    exception.  TODO: so just privatize e_set_up_interner.). */
 void e_set_up (void);
 
@@ -331,7 +331,7 @@ e_same (e_Ref ref1, e_Ref ref2)
       e_TRY(&frame) {
           stuff_to_try();
       } e_EXCEPT(&frame) {
-          somehow_handle(e_raised_problem);
+          somehow_handle(e_thrown_problem);
       }
       e_POP_TRY(&frame);
    If the somehow_handle() code itself throws anything, you need
@@ -345,7 +345,7 @@ struct e_Ctx {		      /* Chain of exception handlers */
 };
 
 extern e_Ctx *e_ctx;
-extern e_Ref e_raised_problem;
+extern e_Ref e_thrown_problem;
 
 #define e_TRY(frame) \
       e_Ctx frame; \

@@ -20,7 +20,7 @@ main (int argc, char **argv)
 	e_POP_TRY (frame);
       }
     e_EXCEPT (frame)
-      e_println (e_stderr, e_raised_problem);
+      e_println (e_stderr, e_thrown_problem);
   }
   {
     e_TRY (frame)
@@ -29,7 +29,7 @@ main (int argc, char **argv)
 	e_POP_TRY (frame);
       }
     e_EXCEPT (frame)
-      e_println (e_stderr, e_raised_problem);
+      e_println (e_stderr, e_thrown_problem);
   }
   {
     e_TRY (frame)
@@ -39,7 +39,7 @@ main (int argc, char **argv)
 	e_POP_TRY (frame);
       }
     e_EXCEPT (frame)
-      e_println (e_stderr, e_raised_problem);
+      e_println (e_stderr, e_thrown_problem);
   }
   {
     e_TRY (frame)
@@ -51,7 +51,7 @@ main (int argc, char **argv)
 	e_POP_TRY (frame);
       }
     e_EXCEPT (frame)
-      e_println (e_stderr, e_raised_problem);
+      e_println (e_stderr, e_thrown_problem);
   }
 
   return 0;
