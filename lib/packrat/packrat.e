@@ -1,10 +1,10 @@
 # Copyright 2004 Darius Bacon under the terms of the MIT X license
 # found at http://www.opensource.org/licenses/mit-license.html
 
-# This is about the simplest possible version of packrat parsing: we
-# use combinators directly, there's no error reporting/recovery, and
-# we only check that the input parses without trying to build a parse
-# tree to return.  OTOH we do memoize it so parsing is always O(n).
+# A really basic version of packrat parsing: we use combinators
+# directly instead of parsing a grammar sublanguage, there's no error
+# reporting/recovery, and it's slow.  OTOH we do memoize it so parsing
+# is always O(n).
 
 # We also leave out the "lookahead" and "not" combinators -- they
 # follow the same pattern, we just don't need them for this example.
@@ -17,9 +17,9 @@
 # 
 # PE stands for Parsing Expression: anything built by these
 # combinators.  Each PE takes a tail of a stream and looks for some
-# pattern in the head of that stream.  It returns the tail after the
-# pattern, if found, or null otherwise.  May add to the stream's memo
-# table.
+# pattern in the head of that stream.  It returns a pair of a parsed
+# value and the tail after the pattern, if found, or null otherwise.
+# May add to the stream's memo table.
 # 
 # We represent a stream as a list of character/memo-table pairs.
 # There's an extra sentinel element at the end that holds the memo
@@ -27,14 +27,14 @@
 
 # Match the empty string.
 def empty(stream) :any {
-    return stream
+    return [null, stream]
 }
 
 # Match one literal character, C, and advance past it on success.
 def makeTerminal(c :char) :any {
     def terminal(stream) :any {
         if ([] != stream && c == stream[0][0]) {
-            return stream(1, stream.size())
+            return [c, stream(1, stream.size())]
         } else {
             return null
         }
@@ -45,8 +45,11 @@ def makeTerminal(c :char) :any {
 # Match what PE1 matches, followed by PE2, and advance past both.
 def makeSequence2(pe1, pe2) :any {
     def sequence2(stream) :any {
-        def stream2 := pe1(stream)
-        return if (null != stream2) { pe2(stream2) } else { null }
+        if (pe1(stream) =~ [result1, stream1]) {
+            return pe2(stream1)
+        } else {
+            return null
+        }
     }
     return sequence2
 }
@@ -54,8 +57,8 @@ def makeSequence2(pe1, pe2) :any {
 # Match what PE1 or PE2 matches, trying them in order; advance correspondingly.
 def makeChoice2(pe1, pe2) :any {
     def choice2(stream) :any {
-        def stream2 := pe1(stream)
-        return if (null != stream2) { stream2 } else { pe2(stream) }
+        def pair1 := pe1(stream)
+        return if (null != pair1) { pair1 } else { pe2(stream) }
     }
     return choice2
 }
@@ -101,6 +104,8 @@ def fullParse(pe, string) :boolean {
 def seq(pes) :any {
     if ([] == pes) {
         return empty
+    } else if (1 == pes.size()) {
+        return pes[0]
     } else {
         return makeSequence2(pes[0], seq(pes(1, pes.size())))
     }
@@ -123,28 +128,80 @@ def oneOf(chars) :any {
 }
 
 
+# Using and producing parse results.
+# I don't expect anyone to seriously write monadic-style parsers this
+# way, just because the notation is so awkward in E (e.g. the example
+# grammar below).  A 'real' parser generator will probably work on
+# grammars expressed in a DSL as quasiliterals, or maybe with a
+# yacc-style interface.
+
+# The monadic 'bind' operator; since that's an E keyword we call it
+# 'then' instead.
+def then(pe1, peFunc) :any {
+    def monad(stream) :any {
+        if (pe1(stream) =~ [result1, stream1]) {
+            return peFunc(result1)(stream1)
+        } else {
+            return null
+        }
+    }
+    return monad
+}
+
+# The monadic 'return' operator.
+def yield(result) :any {
+    def yielder(stream) :any {
+        return [result, stream]
+    }
+    return yielder
+}
+
+
 # Sample test case
 # e ::= n | "(" e "+" e ")" | "(" e "-" e ")"
 # n ::= d n | d
 # d ::= "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
 
+def jlString := <import:java.lang.String>
+def jlInteger := <import:java.lang.Integer>
 def n
 def d
 def e := 
     makeNonterminal("e",
-      choice([n,
-              seq([oneOf("("), e, oneOf("+"), e, oneOf(")")]),
-              seq([oneOf("("), e, oneOf("-"), e, oneOf(")")])]))
+      choice([then(n, def _(n1) :any { return yield(jlInteger.valueOf(n1)) }),
+              seq([oneOf("("),
+                   then(e, def _(e1) :any {
+                     return seq([oneOf("+"),
+                       then(e, def _(e2) :any {
+                         return then(oneOf(")"), def _(_) :any {
+                           return yield(e1 + e2)
+                         })
+                       })])
+                   })]),
+              seq([oneOf("("),
+                   then(e, def _(e1) :any {
+                     return seq([oneOf("-"),
+                       then(e, def _(e2) :any {
+                         return then(oneOf(")"), def _(_) :any {
+                           return yield(e1 - e2)
+                         })
+                       })])
+                   })])]))
 bind n := 
     makeNonterminal("n",
-      choice([seq([d, n]),
+      choice([then(d, def _(d1) :any { 
+                return then(n, def _(n1) :any { 
+                  return yield(d1 + n1)
+                })
+              }),
               d]))
-bind d := oneOf("0123456789")
-
-def sampleInput := "(12-3)xyz"
+bind d := 
+    then(oneOf("0123456789"), 
+         def _(c) :any { return yield(jlString.valueOf([c], 0, 1)) })
 
 def test() {
-    # This succeeds with "xyz" as the unparsed leftover:
+    def sampleInput := "(12-3)xyz"
+    # This succeeds with 9 as the result and "xyz" as the unparsed leftover:
     println(parse(e, sampleInput))
     # This fails because there's a leftover ("xyz"):
     println(fullParse(e, sampleInput))
