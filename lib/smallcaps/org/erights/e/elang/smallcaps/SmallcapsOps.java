@@ -16,12 +16,6 @@ package org.erights.e.elang.smallcaps;
  */
 public interface SmallcapsOps {
 
-    /////////////////////// Header tags ////////////////////
-    
-    int SCRIPT_METHOD = 0;
-    int SCRIPT_MATCHER = 1;
-    int SCRIPT_NO_MATCHER = 2;
-
     /////////////////////// Opcodes ////////////////////////
 
     /** [x],[] =&gt; OP_DUP =&gt; [x, x],[] */

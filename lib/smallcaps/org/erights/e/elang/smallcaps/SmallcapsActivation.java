@@ -782,7 +782,21 @@ public class SmallcapsActivation implements SmallcapsOps {
                     break;
                 }
             case OP_SLOT + ADDR_FRAME:
+                {
+                    //XXX is it ok to cons a new slot each time?
+                    Object value = myCtx.field(readWholeInt());
+                    Slot slot = FinalSlotMaker.THE_ONE.makeSlot(value, null);
+                    push(slot);
+                    break;
+                }
             case OP_SLOT + ADDR_LOCAL:
+                {
+                    //XXX is it ok to cons a new slot each time?
+                    Object value = myCtx.local(readWholeInt());
+                    Slot slot = FinalSlotMaker.THE_ONE.makeSlot(value, null);
+                    push(slot);
+                    break;
+                }
             case OP_SLOT + ADDR_LITERAL:
                 {
                     T.fail("XXX unimplemented OP_SLOT");

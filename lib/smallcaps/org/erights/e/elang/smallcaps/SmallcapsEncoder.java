@@ -8,6 +8,7 @@ import org.erights.e.elib.base.SourceSpan;
 import org.erights.e.elib.tables.FlexList;
 import org.erights.e.elib.tables.FlexMap;
 
+import java.io.PrintStream;
 import java.math.BigInteger;
 
 /**
@@ -122,7 +123,12 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         myNumHandlers = handlerHeight;
     }
 
+    private static boolean verbose = false;
+    private static PrintStream trace = System.out;
+    
     public void emitContourTop() {
+        if (verbose) trace.println("contourTop " + myMaxHandlers + " " + myMaxOperands);
+
         writeWholeNum(myMaxHandlers);
         writeWholeNum(myMaxOperands);
 
@@ -151,22 +157,27 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
      * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#emitReturn()
      */
     public void emitReturn() {
+        if (verbose) trace.println("return");
         writeOpcode(OP_RETURN, -1, 0);
     }
 
     public void emitDup() {
+        if (verbose) trace.println("dup");
         writeOpcode(OP_DUP, 1, 0);
     }
 
     public void emitPop() {
+        if (verbose) trace.println("pop");
         writeOpcode(OP_POP, -1, 0);
     }
 
     public void emitSwap() {
+        if (verbose) trace.println("swap");
         writeOpcode(OP_SWAP, 0, 0);
     }
 
     public void emitRot() {
+        if (verbose) trace.println("rot");
         writeOpcode(OP_ROT, 0, 0);
     }
 
@@ -174,30 +185,37 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
      * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#emitUnderDup()
      */
     public void emitUnderDup() {
+        if (verbose) trace.println("underdup");
         writeOpcode(OP_UNDER_DUP, -2 + 3, 0);
     }
 
     public void emitJump(int label) {
+        if (verbose) trace.println("jump " + label);
         writeLabel(label);
         writeOpcode(OP_JUMP, 0, 0);
     }
 
     public void emitBranch() {
+        if (verbose) trace.println("branch");
         writeOpcode(OP_BRANCH, -2, 0);
     }
 
     public void emitCall(String verb, int arity, boolean only) {
         if (only) {
+            if (verbose) trace.println("call-only " + verb + "/" + arity);
             emitInvoke(OP_CALL_ONLY, verb, arity, 0);
         } else {
+            if (verbose) trace.println("call " + verb + "/" + arity);
             emitInvoke(OP_CALL, verb, arity, 1);
         }
     }
 
     public void emitSend(String verb, int arity, boolean only) {
         if (only) {
+            if (verbose) trace.println("send-only " + verb + "/" + arity);
             emitInvoke(OP_SEND_ONLY, verb, arity, 0);
         } else {
+            if (verbose) trace.println("send " + verb + "/" + arity);
             emitInvoke(OP_SEND, verb, arity, 1);
         }
     }
@@ -209,30 +227,36 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     }
 
     public void emitEjectorOnly(int label) {
+        if (verbose) trace.println("ejector-only " + label);
         writeLabel(label);
         writeOpcode(OP_EJECTOR_ONLY, 1, 1);
     }
 
     public void emitEjector(int label) {
+        if (verbose) trace.println("ejector " + label);
         writeLabel(label);
         writeOpcode(OP_EJECTOR, 1, 1);
     }
 
     public void emitTry(int label) {
+        if (verbose) trace.println("try " + label);
         writeLabel(label);
         writeOpcode(OP_TRY, 0, 1);
     }
 
     public void emitUnwind(int label) {
+        if (verbose) trace.println("unwind " + label);
         writeLabel(label);
         writeOpcode(OP_UNWIND, 0, 1);
     }
 
     public void emitEndHandler() {
+        if (verbose) trace.println("end-handler");
         writeOpcode(OP_END_HANDLER, 0, -1);
     }
 
     public void emitInteger(BigInteger num) {
+        if (verbose) trace.println("integer " + num);
         if (num.signum() >= 0) {
             writeWholeNum(num);
             writeOpcode(OP_WHOLE_NUM, 1, 0);
@@ -243,33 +267,40 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     }
 
     public void emitFloat64(double float64) {
+        if (verbose) trace.println("float64 " + float64);
         writeFloat64(float64);
         writeOpcode(OP_FLOAT64, 1, 0);
     }
 
     public void emitChar(char chr) {
+        if (verbose) trace.println("char " + chr);
         writeChar(chr);
         writeOpcode(OP_CHAR, 1, 0);
     }
 
     public void emitString(String str) {
+        if (verbose) trace.println("string \"" + str + "\"");
         writeString(str);
         writeOpcode(OP_STRING, 1, 0);
     }
 
     public void emitTrue() {
+        if (verbose) trace.println("true");
         writeOpcode(OP_TRUE, 1, 0);
     }
 
     public void emitFalse() {
+        if (verbose) trace.println("false");
         writeOpcode(OP_FALSE, 1, 0);
     }
 
     public void emitNull() {
+        if (verbose) trace.println("null");
         writeOpcode(OP_NULL, 1, 0);
     }
 
     public void emitScope() {
+        if (verbose) trace.println("scope");
         writeOpcode(OP_SCOPE, 1, 0);
     }
 
@@ -280,6 +311,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         //XXX fill in
         int index = myScripts.size();
         myScripts.push(script);
+        if (verbose) trace.println("object " + index + " " + numFields);
         writeWholeNum(index);
         writeWholeNum(numFields);
         writeOpcode(OP_OBJECT, 1, 0);
@@ -292,8 +324,10 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     public void emitListPatt(int n, boolean only) {
         writeWholeNum(n);
         if (only) {
+            if (verbose) trace.println("list-patt-only " + n);
             writeOpcode(OP_LIST_PATT_ONLY, -1 + n, 0);
         } else {
+            if (verbose) trace.println("list-patt " + n);
             writeOpcode(OP_LIST_PATT, -2 + 2 * n, 0);
         }
     }
@@ -304,13 +338,16 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     public void emitCdrPatt(int n, boolean only) {
         writeWholeNum(n);
         if (only) {
+            if (verbose) trace.println("cdr-patt-only " + n);
             writeOpcode(OP_CDR_PATT_ONLY, -1 + (n + 1), 0);
         } else {
+            if (verbose) trace.println("cdr-patt " + n);
             writeOpcode(OP_CDR_PATT, -2 + 2 * (n + 1), 0);
         }
     }
 
     public void emitVariable(int operation, int addressingMode, int index) {
+        if (verbose) trace.println("variable " + operation + " " + addressingMode + " " + index);
         writeWholeNum(index);
         int stackDelta = 
           (operation == SmallcapsOps.OP_SLOT || 

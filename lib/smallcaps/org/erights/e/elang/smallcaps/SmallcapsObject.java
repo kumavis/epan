@@ -71,7 +71,7 @@ public class SmallcapsObject implements Callable {
                 activation.push(message);
                 return activation.eval();
             } else {
-                T.fail("XXX");
+                T.fail("XXX no such method, or Miranda method");
                 return null;
             }
         }

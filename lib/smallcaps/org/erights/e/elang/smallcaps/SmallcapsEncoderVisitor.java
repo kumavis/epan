@@ -11,6 +11,7 @@ import org.erights.e.elang.visitors.KernelECopyVisitor;
 import org.erights.e.elib.base.SourceSpan;
 import org.erights.e.elib.tables.Twine;
 
+import java.io.PrintStream;
 import java.math.BigInteger;
 
 /**
@@ -571,6 +572,9 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
         return null;
     }
 
+    private static boolean verbose = false;
+    private static PrintStream trace = System.out;
+    
     /**
      * Accesses the value of a variable.
      * <pre>
@@ -583,6 +587,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
             return null;
         }
         maybeBranch();
+        if (verbose) { trace.println("{noun " + optOriginal + "}"); } 
         ((NounExpr)optOriginal).compile(SmallcapsEmitter.OP_NOUN, myEmitter);
         return null;
     }
@@ -598,6 +603,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
             return null;
         }
         maybeBranch();
+        if (verbose) { trace.println("{slot " + optOriginal + "}"); }
         ((NounExpr)noun).compile(SmallcapsEmitter.OP_SLOT, myEmitter);
         return null;
     }
@@ -618,7 +624,8 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
     public Object visitAssignExpr(ENode optOriginal,
                                   AtomicExpr lValue,
                                   EExpr rValue) {
-        maybeBranch();                                      
+        maybeBranch();
+        if (verbose) { trace.println("{assign " + optOriginal + "}"); }
         ((NounExpr)lValue).compile(SmallcapsEmitter.OP_ASSIGN, myEmitter);
         if ("FOR_FX_ONLY" != myKind) {
             myEmitter.emitDup();
@@ -659,12 +666,13 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
         for (int i = used.length - 1; 0 <= i; --i) {
             NounExpr noun = sm.getNoun(used[i]);
             if (! noun.isOuter()) {
-//                System.out.println("pushing " + noun + " (" + noun.getClass() + ")");
+//                if (verbose) { trace.println("pushing " + noun + " (" + noun.getClass() + ")");
+                if (verbose) { trace.println("{rep " + noun + "}"); }
                 int operation = noun.compileRepresentation();
                 noun.compile(operation, myEmitter);
             }
         }
-//        System.out.println("end pushing");
+//        if (verbose) { trace.println("end pushing");
 
         return null;
     }
@@ -744,10 +752,12 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
                                     String varName,
                                     EExpr valueGuardExpr) {
         if ("FOR_FX_ONLY" == myKind) {
+            if (verbose) { trace.println("{bind " + optOriginal + "}"); }
             ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND, myEmitter);
             myEmitter.emitCall("coerce", 2, false);
             myEmitter.emitNull();
         } else if ("FOR_CONTROL" == myKind) {
+            if (verbose) { trace.println("{bind " + optOriginal + "}"); }
             ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND, myEmitter);
             myEmitter.emitCall("coerce", 2, false);
             myEmitter.emitRot();
@@ -761,6 +771,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
             myEmitter.setHeights(doneOperands, doneHandlers);
             myEmitter.emitTrue();
             myEmitter.emitEndHandler();
+            if (verbose) { trace.println("{bind " + optOriginal + "}"); }
             ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND, myEmitter);
             myEmitter.emitCall("coerce", 2, false);
             myEmitter.emitEjectorOnly(elsLabel);
@@ -790,10 +801,12 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
                                   String varName,
                                   EExpr slotGuardExpr) {
         if ("FOR_FX_ONLY" == myKind) {
+            if (verbose) { trace.println("{bind-slot " + optOriginal + "}"); }
             ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND_SLOT, myEmitter);
             myEmitter.emitCall("makeSlot", 2, false);
             myEmitter.emitNull();
         } else if ("FOR_CONTROL" == myKind) {
+            if (verbose) { trace.println("{bind-slot " + optOriginal + "}"); }
             ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND_SLOT, myEmitter);
             myEmitter.emitCall("makeSlot", 2, false);
             myEmitter.emitRot();
@@ -807,6 +820,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
             myEmitter.setHeights(doneOperands, doneHandlers);
             myEmitter.emitTrue();
             myEmitter.emitEndHandler();
+            if (verbose) { trace.println("{bind-slot " + optOriginal + "}"); }
             ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND_SLOT, myEmitter);
             myEmitter.emitCall("makeSlot", 2, false);
             myEmitter.emitEjectorOnly(elsLabel);
@@ -944,7 +958,10 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
         myEmitter.emitSwap();                                        
         myVisitors.forValue.run(returnGuard);
         myVisitors.forValue.run(body);
-        myVisitors.forFxOnly.run(patterns);
+        for (int i = 0; i < patterns.length; ++i) {
+            myVisitors.forFxOnly.run(patterns[i]);
+        }
+        // XXX we want maxLocals too
         myEmitter.emitMethodHeader(verb, patterns.length);
         return null;
     }
@@ -958,6 +975,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
         myEmitter.emitReturn();
         myVisitors.forValue.run(body);
         myVisitors.forFxOnly.run(pattern);
+        // XXX we want maxLocals too
         myEmitter.emitMatcherHeader();
         return null;
     }

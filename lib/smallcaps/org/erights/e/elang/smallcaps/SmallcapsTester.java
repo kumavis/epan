@@ -15,7 +15,7 @@ public class SmallcapsTester {
     private SmallcapsTester() { }
     
     public static final SmallcapsTester THE_ONE = new SmallcapsTester();
-	    
+
     /**
      */
     public SmallcapsExpr compile(EExpr eExpr, Scope scope) {
