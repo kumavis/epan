@@ -38,10 +38,9 @@ def makeCave(name, neighbors) :any {
 	to getName()           :any     { name }
 	to getNeighbors()      :any     { neighbors }
 
-	to getContents()       :any     { contents.diverge() }
+	to getContents()       :any     { contents.snapshot() }
 	to insert(thing)                { contents.addElement(thing) }
 	to remove(thing)                { contents.remove(thing) }
-	to contains(candidate) :boolean { contents.contains(candidate) }
 
 	to getHunter()         :any {
 	    for thing in contents {
@@ -109,27 +108,13 @@ def makeBat() :any {
 }
 
 
-# The world-model
+# The world model
 
-def makeWorld(var cave) :any {
+def makeWorld(prng, startingCave, caves) :any {
     def world {
-	to getCave() :any {
-	    cave 
-	}
-	to findNeighbor(name) :any {
-	    for n in cave.getNeighbors() {
-		if (n.getName() == name) { return n }
-	    }
-	    throw("No such neighbor")
-	}
-	to moveTo(player, neighbor) {
-	    if (! cave.getNeighbors().contains(neighbor)) {
-		throw("No such neighbor")
-	    }
-	    cave := neighbor
-	    for h in cave.getContents() {# FIXME: must determine an order
-		h.welcomeHunter(player) # FIXME: what if we move
-	    }
+	to getStartingCave() :any { startingCave }
+	to teleport(thing) { 
+	    thing.moveTo(pickRandomElement(prng, caves)) 
 	}
     }
 }
@@ -148,7 +133,7 @@ def makeTrivialWorld(prng) :any {
     makeWumpus(prng).moveTo(C)
     makePit().moveTo(D)
 
-    makeWorld(A)
+    makeWorld(prng, A, [A, B, C, D])
 }
 
 def makeDodecahedron(prng) :any {
@@ -182,14 +167,13 @@ def makeDodecahedron(prng) :any {
 	resolvers[i].resolve(makeCave(name(i), map(cave, adjacencies[i])))
     }
 
-    def teleport(thing) { 
-	thing.moveTo(pickRandomElement(prng, caves)) 
-    }
-    teleport(makeBat()); teleport(makeBat())
-    teleport(makePit()); teleport(makePit())
-    teleport(makeWumpus(prng))
+    def world := makeWorld(prng, caves[0], caves)
 
-    makeWorld(caves[0])
+    world.teleport(makeBat()); world.teleport(makeBat())
+    world.teleport(makePit()); world.teleport(makePit())
+    world.teleport(makeWumpus(prng))
+
+    world
 }
 
 
@@ -213,8 +197,8 @@ def play(world, input, output) {
 	    goodbye("Ha ha ha - you lose!")
 	}
 	
-	def ask(prompt) :String {
-	    print(`$prompt `)
+	def ask(question) :String {
+	    print(`$question `)
 	    def answer := input.readLine()
 	    if (null == answer) { quit() }
 	    answer
@@ -222,19 +206,32 @@ def play(world, input, output) {
 	
 	def player extends makeThing(player, "You should never see this") {
 	    to isHunter() :boolean     { true }
+	    to welcomeHunter(_)        { }
 	    to notify(message :String) { println(message) }
 	    to die()                   { lose() }
-	    to teleport()              { println("teleporting...") }
+	    to teleport() {
+		world.teleport(player)
+		# FIXME: die if dropped in a pit, etc.
+		# best if we put that code in player.moveTo/1
+	    }
 	}
+	player.moveTo(world.getStartingCave())
+	# FIXME: what if the wumpus/etc is there already?
 
 	def shoot() {
 	    println("shoot")
 	}
 	
+	def findNeighbor(name) :any {
+	    for n in player.getLocation().getNeighbors() {
+		if (n.getName() == name) { return n }
+	    }
+	    throw("No such neighbor")
+	}
 	def askWhere() :any {
 	    while (true) {
 		try {
-		    return world.findNeighbor(ask("Where to?"))
+		    return findNeighbor(ask("Where to?"))
 		} catch problem { # `No such neighbor` {
 #		    println(problem)
 #		    if ("No such neighbor" != problem) { throw(problem) }
@@ -242,8 +239,14 @@ def play(world, input, output) {
 		}
 	    }
 	}
+	def moveTo(cave) {
+	    player.moveTo(cave)
+	    for h in cave.getContents() {# FIXME: must determine an order
+		h.welcomeHunter(player)  # FIXME: what if we move
+	    }
+	}
 	def move() {
-	    world.moveTo(player, askWhere())
+	    moveTo(askWhere())
 	}
 
 	def getWarnings(cave) :any {
@@ -256,7 +259,7 @@ def play(world, input, output) {
 	    warnings.sort()		# FIXME: reverse order
 	}
 	def describe() {
-	    def here := world.getCave()
+	    def here := player.getLocation()
 	    for warning in getWarnings(here) { println(warning) }
 	    println(`You are in room $here`)
 	    print("Tunnels lead to")
@@ -265,7 +268,6 @@ def play(world, input, output) {
 	}
 
 	def playTurn() {
-	    player.moveTo(world.getCave())  # FIXME ugh
 	    describe()
 	    while (true) {
 		def command := ask("Shoot, Move, or Quit (S-M-Q)?")
