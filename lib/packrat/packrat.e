@@ -13,25 +13,25 @@
 # Basic parsing combinators.  
 # 
 # PE stands for Parsing Expression: anything built by these
-# combinators.  Each PE takes a tail of a stream and looks for some
-# pattern in the head of that stream.  It returns a pair of a parsed
-# value and the tail after the pattern, if found, or null otherwise.
-# May add to the stream's memo table.
+# combinators.  Each PE takes a stream and a position in the stream
+# and looks for some pattern starting at that position.  It returns a
+# pair of a parsed value and the index of the tail after the pattern,
+# if found, or null otherwise.  May add to the stream's memo table.
 # 
 # We represent a stream as a list of character/memo-table pairs.
 # There's an extra sentinel element at the end that holds the memo
 # table for nonterminals applied at the end of input.
 
 # Match the empty string.
-def empty(stream) :any {
-    return [null, stream]
+def empty(stream, i) :any {
+    return [null, i]
 }
 
 # Match one literal character, C, and advance past it on success.
 def makeTerminal(c :char) :any {
-    def terminal(stream) :any {
-        if ([] != stream && c == stream[0][0]) {
-            return [c, stream(1, stream.size())]
+    def terminal(stream, i) :any {
+        if (i < stream.size() && c == stream[i][0]) {
+            return [c, i+1]
         } else {
             return null
         }
@@ -41,9 +41,9 @@ def makeTerminal(c :char) :any {
 
 # Match what PE1 matches, followed by PE2, and advance past both.
 def makeSequence2(pe1, pe2) :any {
-    def sequence2(stream) :any {
-        if (pe1(stream) =~ [result1, stream1]) {
-            return pe2(stream1)
+    def sequence2(stream, i) :any {
+        if (pe1(stream, i) =~ [result1, i1]) {
+            return pe2(stream, i1)
         } else {
             return null
         }
@@ -53,21 +53,21 @@ def makeSequence2(pe1, pe2) :any {
 
 # Match what PE1 or PE2 matches, trying them in order; advance correspondingly.
 def makeChoice2(pe1, pe2) :any {
-    def choice2(stream) :any {
-        def pair1 := pe1(stream)
-        return if (null != pair1) { pair1 } else { pe2(stream) }
+    def choice2(stream, i) :any {
+        def pair1 := pe1(stream, i)
+        return if (null != pair1) { pair1 } else { pe2(stream, i) }
     }
     return choice2
 }
 
 # Act like PE, but memoizing the result with the key NAME.
 def makeNonterminal(name, pe) :any {
-    def nonterminal(stream) :any {
-        def memos := stream[0][1]
+    def nonterminal(stream, i) :any {
+        def memos := stream[i][1]
         if (memos.contains(name)) {
             return memos[name]
         } else {
-            return memos[name] := pe(stream)
+            return memos[name] := pe(stream, i)
         }
     }
     return nonterminal
@@ -77,12 +77,9 @@ def makeNonterminal(name, pe) :any {
 # advancing the input stream.
 # TESTME
 def makeLookahead(pe) :any {
-    def lookahead(stream) :any {
-        if (pe(stream) =~ [result1, stream1]) {
-            return [result1, stream]
-        } else {
-            return null
-        }
+    def lookahead(stream, i) :any {
+        def pair1 := pe(stream, i)
+        return if (null != pair1) { pair1 } else { null }
     }
     return lookahead
 }
@@ -90,8 +87,8 @@ def makeLookahead(pe) :any {
 # Succeed when PE fails, and vice-versa.
 # TESTME
 def makeNot(pe) :any {
-    def not(stream) :any {
-        return if (null != pe(stream)) { null } else { [null, stream] }
+    def not(stream, i) :any {
+        return if (null != pe(stream, i)) { null } else { [null, i] }
     }
     return not
 }
@@ -109,13 +106,16 @@ def makeStream(string) :any {
 }
 
 def parse(pe, string) :any {
-    pe(makeStream(string))
+    pe(makeStream(string), 0)
 }
 
 # Return true iff pe parses the whole input string.
 def fullParse(pe, string) :boolean {
-    def result := parse(pe, string)
-    return null != result && 1 == result.size()
+    if (parse(pe, string) =~ [result, i]) {
+        return i == string.size()
+    } else {
+        return false
+    }
 }
 
 
@@ -158,9 +158,9 @@ def oneOf(chars) :any {
 # The monadic 'bind' operator; since that's an E keyword we call it
 # 'then' instead.
 def then(pe1, peFunc) :any {
-    def monad(stream) :any {
-        if (pe1(stream) =~ [result1, stream1]) {
-            return peFunc(result1)(stream1)
+    def monad(stream, i) :any {
+        if (pe1(stream, i) =~ [result1, i1]) {
+            return peFunc(result1)(stream, i1)
         } else {
             return null
         }
@@ -170,8 +170,8 @@ def then(pe1, peFunc) :any {
 
 # The monadic 'return' operator.
 def yield(result) :any {
-    def yielder(stream) :any {
-        return [result, stream]
+    def yielder(stream, i) :any {
+        return [result, i]
     }
     return yielder
 }
@@ -225,6 +225,8 @@ def test() {
     println(parse(e, sampleInput))
     # This fails because there's a leftover ("xyz"):
     println(fullParse(e, sampleInput))
+    # This succeeds:
+    println(fullParse(e, "(12-3)"))
 }
 
 test()
