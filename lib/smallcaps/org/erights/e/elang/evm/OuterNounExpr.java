@@ -93,12 +93,8 @@ public class OuterNounExpr extends TopNounExpr {
         return ctx.outer(myIndex);
     }
 
-    public void compile(int operation, SmallcapsEmitter emitter)
-    {
-        T.require(operation == SmallcapsEmitter.OP_NOUN ||
-                    operation == SmallcapsEmitter.OP_SLOT ||
-                    operation == SmallcapsEmitter.OP_BIND ||
-                    operation == SmallcapsEmitter.OP_BIND_SLOT,
+    public void compile(int operation, SmallcapsEmitter emitter) {
+        T.require(operation != SmallcapsEmitter.OP_ASSIGN,
                   "Can't assign to an outer");
         emitter.emitVariable(operation, SmallcapsEmitter.ADDR_OUTER_SLOT, myIndex);
     }

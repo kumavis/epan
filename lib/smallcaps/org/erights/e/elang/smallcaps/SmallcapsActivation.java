@@ -791,14 +791,29 @@ public class SmallcapsActivation implements SmallcapsOps {
 
                 // [rValue],[] => (OP_ASSIGN+addrMode)(index) => [],[]
             case OP_ASSIGN + ADDR_FRAME_SLOT:
+                {
+                    Slot slot = (Slot) myCtx.field(readWholeInt());
+                    slot.setValue(pop());
+                    break;
+                }
             case OP_ASSIGN + ADDR_LOCAL_SLOT:
+                {
+                    Slot slot = (Slot) myCtx.local(readWholeInt());
+                    slot.setValue(pop());
+                    break;
+                }
             case OP_ASSIGN + ADDR_OUTER_SLOT:
+                {
+                    Slot slot = myCtx.outer(readWholeInt());
+                    slot.setValue(pop());
+                    break;
+                }
             case OP_ASSIGN + ADDR_FRAME:
             case OP_ASSIGN + ADDR_LOCAL:
             case OP_ASSIGN + ADDR_LITERAL:
             case OP_ASSIGN + ADDR_LITERAL_SLOT:
                 {
-                    T.fail("XXX unimplemented OP_ASSIGN");
+                    T.fail("Invalid opcode");
                     break;
                 }
 

@@ -80,13 +80,16 @@ public class FrameFinalNounExpr extends NounExpr {
         return ctx.field(myIndex);
     }
 
-    public void compile(int operation, SmallcapsEmitter emitter)
-    {
-        T.require(operation == SmallcapsEmitter.OP_NOUN ||
-                  operation == SmallcapsEmitter.OP_BIND,
+    public int compileRepresentation() {
+        return SmallcapsEmitter.OP_NOUN;
+    }
+
+    public void compile(int operation, SmallcapsEmitter emitter) {
+        T.require(operation != SmallcapsEmitter.OP_ASSIGN,
                   "Can't assign to a final noun");
         emitter.emitVariable(operation, SmallcapsEmitter.ADDR_FRAME, myIndex);
     }
+    
     /**
      *
      */

@@ -9,7 +9,6 @@ import org.erights.e.elang.scope.ScopeMap;
 import org.erights.e.elang.visitors.ETreeVisitor;
 import org.erights.e.elang.visitors.KernelECopyVisitor;
 import org.erights.e.elib.base.SourceSpan;
-import org.erights.e.elib.tables.ConstMap;
 import org.erights.e.elib.tables.Twine;
 
 import java.math.BigInteger;
@@ -637,23 +636,36 @@ class SmallcapsEncoderVisitor implements ETreeVisitor {
                                   EExpr[] auditors,
                                   EScript eScript) {
         StaticScope ss = eScript.staticScope();
-        String[] names = (String[]) ss.namesUsed().getKeys();
-        int numFields = names.length;
-
-        SmallcapsScript script = compileScript(eScript);
-        myEmitter.emitObject(docComment, optFQN, script, numFields);
-
-        ScopeMap sm = eScript.getScopeMap();
-        // Emit pushes of instance vars in order
-        //XXX need to sort by index into the frame
-        for (int i = numFields - 1; 0 <= i; --i) {  
-            NounExpr ne = sm.getNoun(names[i]);
-            int operation = SmallcapsOps.OP_NOUN;  //XXX either OP_NOUN or OP_SLOT
-            ne.compile(operation, myEmitter);
+        String[] used = (String[]) ss.namesUsed().getKeys(String.class);
+        ScopeMap sm = optOriginal.getScopeMap();
+        
+        int frameSize = 0;
+        for (int i = used.length - 1; 0 <= i; --i) {
+            NounExpr noun = sm.getNoun(used[i]);
+            if (! noun.isOuter()) {
+                ++frameSize;
+            }
         }
+        
+        SmallcapsScript script = compileScript(eScript);
+        myEmitter.emitObject(docComment, optFQN, script, frameSize);
+//      myEnc.writeWholeNum(auditors.length);
+//      writeNodes(auditors);
 
-//        myEnc.writeWholeNum(auditors.length);
-//        writeNodes(auditors);
+        // Emit pushes of instance vars in order.
+        // This depends on the undocumented fact that
+        // BindFramesVisitor assigns the field indices
+        // in the same order as in ss.namesUsed().
+        for (int i = used.length - 1; 0 <= i; --i) {
+            NounExpr noun = sm.getNoun(used[i]);
+            if (! noun.isOuter()) {
+//                System.out.println("pushing " + noun + " (" + noun.getClass() + ")");
+                int operation = noun.compileRepresentation();
+                noun.compile(operation, myEmitter);
+            }
+        }
+//        System.out.println("end pushing");
+
         return null;
     }
 
