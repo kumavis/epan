@@ -76,7 +76,7 @@ Out of range
 >(-1 asChar)
 Out of range
 >(1000000000 asFloat64)
-1000000000
+1000000000.0
 >(0 bitCount)
 0
 >(15 bitCount)
@@ -327,8 +327,110 @@ a
 \u0
 >(#\a compareTo #\b)
 -1
->(0.5 asin)
-0.5235987755982989
 >(0.5 acos)
 1.047197551196598
+>(0.5 asin)
+0.5235987755982989
+>(0.0 isZero)
+true
+>(-1.0 isZero)
+false
+>(-1.0 belowZero)
+true
+>(0.0 belowZero)
+false
+>(1.0 belowZero)
+false
+>(-1.0 aboveZero)
+false
+>(0.0 aboveZero)
+false
+>(1.0 aboveZero)
+true
+>(-1.0 atMostZero)
+true
+>(0.0 atMostZero)
+true
+>(1.0 atMostZero)
+false
+>(-1.0 atLeastZero)
+false
+>(0.0 atLeastZero)
+true
+>(1.0 atLeastZero)
+true
+>(1.0 add 2.5)
+3.5
+>(1.0 approxDivide 1.5)
+0.6666666666666666
+>(1.0 atan)
+0.7853981633974483
+>((1.0 atan) ceil)
+1.0
+>((1.0 atan) floor)
+0.0
+>((-1.0 atan) floor)
+-1.0
+>((1.0 acos) cos)
+1.0
+>(1.0 compareTo 2.0)
+-1.0
+>(1.0 compareTo -3.0)
+1.0
+>(1.0 exp)
+2.718281828459045
+>((1.0 exp) log)
+1.0
+>(-2 floorDivide 3)
+-1
+>(-2.0 floorDivide 3.0)
+-1
+>(1.0 isInfinite)
+false
+>(-1.0 acos)
+3.141592653589793
+>(0.0 acos)
+1.570796326794897
+>((0.0 acos) tan)
+1.633123935319537e+16
+>(((0.0 acos) tan) isInfinite)
+false
+>(1.0e20 exp)
+Inf
+>((1.0e20 exp) isInfinite)
+true
+>((1.0e20 exp) isNaN)
+false
+>(5.0 approxDivide 0.0)
+Inf
+>(0.0 approxDivide 0.0)
+NaN
+>((0.0 approxDivide 0.0) isNaN)
+true
+>(+0.0 compareTo -0.0)
+0.0
+>(== +0.0 -0.0)
+false
+>((0.0 approxDivide 0.0) compareTo (0.0 approxDivide 0.0))
+NaN
+>(-5.0 max 5.0)
+5.0
+>(-5.0 min 42.0)
+-5.0
+>(2.0 mod 1.5)
+0.5
+>(2.0 mod -1.5)
+-1.0
+>(2.0 remainder 1.5)
+0.5
+>(2.0 remainder -1.5)
+0.5
+>(2.0 truncDivide -1.5)
+-1
+>(2.0 truncDivide 1.5)
+1
+>(-1.5 truncate)
+-1.0
+>(1.5 truncate)
+1.0
 >

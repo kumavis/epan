@@ -1027,7 +1027,7 @@ float64_compareTo (e_Ref self, e_Ref *args)
   else if (a > b)
     result = 1;
   else
-    e_throw_cstring ("FIXME look up how to represent incomparables");
+    result = 0.0/0.0;
   return e_make_float64 (result);
 }
 
@@ -1069,8 +1069,18 @@ float64_atLeastZero (e_Ref self, e_Ref *args)
 static e_Ref 
 float64_printOn (e_Ref self, e_Ref *args) 
 {
-  char buffer[22];
-  sprintf (buffer, "%.16g", *self.data.float64); /* FIXME: must have decimal */
+  char buffer[1024];
+  sprintf (buffer, "%.16g", *self.data.float64);
+  {				/* Add a decimal point if necessary */
+    char *b = (buffer[0] == '-' ? buffer+1 : buffer);
+    size_t off = strspn (b, "0123456789");
+    if ('\0' == b [off]) 
+      {
+	b [off] = '.';
+	b [off+1] = '0';
+	b [off+2] = '\0';
+      }
+  }
   e_print (args[0], e_make_cstring (e_string_copy (buffer)));
   return e_null;
 }
@@ -1143,10 +1153,7 @@ float64_remainder (e_Ref self, e_Ref *args)
   double a = self.data.float64[0];
   double b = float64_value (args[0]);
   double r = fmod (a, b);
-  int result = (int) r;
-  if (result != (double)result)
-    e_throw_cstring ("XXX bignum result");
-  return e_make_fixnum (result);
+  return e_make_float64 (r);
 }
 
 static e_Ref 
