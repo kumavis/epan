@@ -5,8 +5,11 @@ package org.erights.e.elang.smallcaps;
 
 import org.erights.e.develop.assertion.T;
 import org.erights.e.elang.evm.*;
+import org.erights.e.elang.scope.ScopeMap;
 import org.erights.e.elang.visitors.ETreeVisitor;
+import org.erights.e.elang.visitors.KernelECopyVisitor;
 import org.erights.e.elib.base.SourceSpan;
+import org.erights.e.elib.tables.ConstMap;
 import org.erights.e.elib.tables.Twine;
 
 import java.math.BigInteger;
@@ -42,7 +45,7 @@ import java.math.BigInteger;
  *     purposes of {@link SmallcapsActivation}, these latter considerations
  *     dominate, so we generate instructions designed to a model of a runtime
  *     handler stack, and {@link SmallcapsActivation} implements according to
- *     this model. Those wishing to implement to using the side-table trick
+ *     this model. Those wishing to implement using the side-table trick
  *     should probably start by translating these instructions into a format
  *     with an explicit side table.
  *     <p>
@@ -58,7 +61,8 @@ import java.math.BigInteger;
  *     implementation can avoid dynamic allocation of handlers by allocating
  *     the handler stack as a stack of a tagged union of these handler types.
  *     Handlers are not reified to the E programmer, so the implementor has
- *     much freedom in choosing actual representations.
+ *     much freedom in choosing actual representations.  XXX probably not, 
+ *     in practice.
  * </ul>
  * <p>
  * The encoding consists primarily of the encoding of expressions and
@@ -136,7 +140,7 @@ import java.math.BigInteger;
  * @author Mark S. Miller
  * @author <a href="mailto:darius@accesscom.com">Darius Bacon</a>
  */
-class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
+class SmallcapsEncoderVisitor implements ETreeVisitor {
 
     // Implementation note:
     // We emit code from back to front instead of the more
@@ -146,7 +150,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
     // looks weird.)
 
     /**
-     *
+     * `Machine code' backend.
      */
     private final SmallcapsEmitter myEmitter;
 
@@ -172,9 +176,6 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
         myVisitors = visitors;
     }
 
-    /**
-     *
-     */
     void run(ENode eNode) {
         int bound = myEmitter.getLabel();
         eNode.welcome(this);
@@ -185,12 +186,20 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
         }
     }
 
-    /**
-     *
-     */
     void run(ENode[] eNodes) {
         for (int i = eNodes.length - 1; 0 <= i; i--) {
             run(eNodes[i]);
+        }
+    }
+
+    /**
+     * Used to adjust code sequences that were emitted as if forValue,
+     * to work under forControl as well.  (Of course, sometimes there are 
+     * further differences.)
+     */
+    private void maybeBranch() {
+        if ("FOR_CONTROL" == myKind) {
+            myEmitter.emitBranch();
         }
     }
 
@@ -221,12 +230,6 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
         return null;
     }
 
-    private void branchify() {
-        if ("FOR_CONTROL" == myKind) {
-            myEmitter.emitBranch();
-        }
-    }
-
     /**
      * A call expression evaluates the recipient and arguments left to right
      * forValue, then pops all these to perform an immediate call.
@@ -250,7 +253,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
                                 EExpr recip,
                                 String verb,
                                 EExpr[] args) {
-        branchify();
+        maybeBranch();
         myEmitter.emitCall(verb, args.length, "FOR_FX_ONLY" == myKind);
         myVisitors.forValue.run(args);
         myVisitors.forValue.run(recip);
@@ -280,7 +283,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
                                 EExpr recip,
                                 String verb,
                                 EExpr[] args) {
-        branchify();
+        maybeBranch();
         myEmitter.emitSend(verb, args.length, "FOR_FX_ONLY" == myKind);
         myVisitors.forValue.run(args);
         myVisitors.forValue.run(recip);
@@ -306,7 +309,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
     public Object visitDefineExpr(ENode optOriginal,
                                   Pattern patt,
                                   EExpr rValue) {
-        branchify();
+        maybeBranch();
         myVisitors.forFxOnly.run(patt);
         if ("FOR_FX_ONLY" != myKind) {
             myEmitter.emitDup();
@@ -347,7 +350,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      * pushes its handler onto the handler stack. This ejector, if invoked
      * before it's disabled, will truncate the stacks to their height at the
      * time the OP_EJECTOR_ONLY was executed (thereby popping itself and its
-     * handler), disables itself, and transfer control to the elsLabel. Note
+     * handler), disable itself, and transfer control to the elsLabel. Note
      * that the popping of the handler stack may run <tt>finally</tt>-clauses,
      * which may themselves exit abruptly, in which case control may never
      * reach elsLabel.
@@ -377,8 +380,11 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
                               EExpr then,
                               EExpr els) {
         int doneLabel = myEmitter.getLabel();
+        int doneOperands = myEmitter.getOperandHeight();
+        int doneHandlers = myEmitter.getHandlerHeight();
         run(els);
         int elsLabel = myEmitter.getLabel();
+        myEmitter.setHeights(doneOperands, doneHandlers);
         myEmitter.emitJump(doneLabel);
         run(then);
         myEmitter.emitEndHandler();
@@ -389,10 +395,10 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
 
     /**
      * Reify a dynamic extent continuation, sort-of.
-     * <pre>
-     * forFxOnly: OP_EJECTOR_ONLY(doneLabel)
-     *                forFxOnly(hatchPatt) forFxOnly(body)
-     *            OP_END_HANDLER
+     * <pre>                                                  []          []
+     * forFxOnly: OP_EJECTOR_ONLY(doneLabel)                  [ejector]   [handler]
+     *                forFxOnly(hatchPatt) forFxOnly(body)    []          [handler]
+     *            OP_END_HANDLER                              []          []
      *            doneLabel:</pre>
      * The {@link #OP_EJECTOR_ONLY} pushes an ejector which is popped (and
      * typically bound by) hatchPatt. If this ejector is invoked, stacks are
@@ -400,19 +406,20 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      * executed, the ejector is disabled, and control is transfered to
      * doneLabel. In the forFxOnly case, the ejector is useful for early exit
      * but nothing more.
-     * <pre>
-     * forValue: OP_EJECTOR(doneLabel)
-     *               forFxOnly(hatchPatt) forValue(body)
-     *           OP_END_HANDLER
+     * <pre>                                                  []          []
+     * forValue: OP_EJECTOR(doneLabel)                        [ejector]   [handler]
+     *               forFxOnly(hatchPatt) forValue(body)      [value]     [handler]
+     *           OP_END_HANDLER                               [value]     []
      *           doneLabel:</pre>
      * {@link #OP_EJECTOR} is like OP_EJECTOR_ONLY, but the ejector it
      * creates, when its run/0 or run/1 methods are called, also pushes its
      * argument. (If run/0 is used, a null is pushed.)
-     * <pre>
-     * forControl: OP_EJECTOR(elsLabel)
-     *                 forFxOnly(hatchPatt) forControl(body)
-     *             OP_END_HANDLER OP_JUMP(doneLabel)
-     *             elsLabel: OP_BRANCH
+     * <pre>                                                  [ej1]       []
+     * forControl: OP_EJECTOR(elsLabel)                       [ej1,ej2]   [ha2]
+     *                 forFxOnly(hatchPatt) forControl(body)  []          [ha2]
+     *             OP_END_HANDLER OP_JUMP(doneLabel)          []          []
+     *             elsLabel:                                  [ej1]       []
+     *             OP_BRANCH                                  []          []
      *             doneLabel:</pre>
      * Since this case is evaluated forControl, we enter with an optEjector
      * already on the stack -- to be invoked to indicate that the expression
@@ -420,7 +427,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      * OP_EJECTOR instruction pushes another one, to be used by the escape
      * expression to exit early with some value. Let's call this
      * <i>ejector2</i>. hatchPatt pops (and typically binds) ejector2. If body
-     * evaluates to true, then, since it's evaluated for control, pops
+     * evaluates to true, then, since it's evaluated for control, it pops
      * optEjector1, falls through to OP_END_HANDLER and then jumps to
      * doneLabel. If body evaluates to false, then it exits according to
      * optEjector1.
@@ -440,11 +447,18 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
             myEmitter.emitEndHandler();
             run(body);
             myVisitors.forFxOnly.run(hatchPatt);
-            myEmitter.emitEjectorOnly(doneLabel);
+            if ("FOR_FX_ONLY" == myKind) {
+                myEmitter.emitEjectorOnly(doneLabel);    
+            } else {
+                myEmitter.emitEjector(doneLabel);
+            }            
         } else if ("FOR_CONTROL" == myKind) {
             int doneLabel = myEmitter.getLabel();
+            int doneOperands = myEmitter.getOperandHeight();
+            int doneHandlers = myEmitter.getHandlerHeight();
             myEmitter.emitBranch();
             int elsLabel = myEmitter.getLabel();
+            myEmitter.setHeights(doneOperands, doneHandlers);
             myEmitter.emitJump(doneLabel);
             myEmitter.emitEndHandler();
             run(body);
@@ -462,12 +476,26 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      *      OP_END_HANDLER OP_JUMP(doneLabel)
      *      catchLabel: forFxOnly(patt) this(catcher)
      *      doneLabel: </pre>
+     * XXX This doesn't match the interpreter behavior, which rethrows the original
+     * problem if patt fails.  I think we should have the try handler keep itself
+     * on the handler stack at catchLabel, and put another OP_END_HANDLER after patt.
      */
     public Object visitCatchExpr(ENode optOriginal,
                                  EExpr attempt,
                                  Pattern patt,
                                  EExpr catcher) {
-        T.fail("XXX not yet implemented");
+        int doneLabel = myEmitter.getLabel();
+        int doneOperands = myEmitter.getOperandHeight();
+        int doneHandlers = myEmitter.getHandlerHeight();
+        run(catcher);
+        myVisitors.forFxOnly.run(patt);
+        int catchLabel = myEmitter.getLabel();
+        myEmitter.setHeights(doneOperands, doneHandlers);
+        myEmitter.emitJump(doneLabel);
+        myEmitter.emitJump(doneLabel);
+        myEmitter.emitEndHandler();
+        run(attempt);
+        myEmitter.emitTry(catchLabel);
         return null;
     }
 
@@ -505,7 +533,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
         if ("FOR_FX_ONLY" == myKind) {
             return null;
         }
-        branchify();
+        maybeBranch();
         if (value instanceof Number) {
             if (value instanceof BigInteger) {
                 myEmitter.emitInteger((BigInteger)value);
@@ -539,7 +567,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
         if ("FOR_FX_ONLY" == myKind) {
             return null;
         }
-        branchify();
+        maybeBranch();
         myEmitter.emitScope();
         return null;
     }
@@ -551,8 +579,12 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      */
     public Object visitNounExpr(ENode optOriginal, String varName) {
         T.require(null != optOriginal, "NounExpr node expected");
-        branchify();
-        ((NounExpr)optOriginal).compile(OP_NOUN, myEmitter);
+        if ("FOR_FX_ONLY" == myKind) {
+            //XXX assuming no user-defined slot objects here -- is that right?
+            return null;
+        }
+        maybeBranch();
+        ((NounExpr)optOriginal).compile(SmallcapsEmitter.OP_NOUN, myEmitter);
         return null;
     }
 
@@ -563,8 +595,11 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      */
     public Object visitSlotExpr(ENode optOriginal, AtomicExpr noun) {
         T.require(null != optOriginal, "NounExpr node expected");
-        branchify();
-        ((NounExpr)optOriginal).compile(OP_SLOT, myEmitter);
+        if ("FOR_FX_ONLY" == myKind) {
+            return null;
+        }
+        maybeBranch();
+        ((NounExpr)noun).compile(SmallcapsEmitter.OP_SLOT, myEmitter);
         return null;
     }
 
@@ -584,12 +619,12 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
     public Object visitAssignExpr(ENode optOriginal,
                                   AtomicExpr lValue,
                                   EExpr rValue) {
-        branchify();                                      
-        ((NounExpr)lValue).compile(OP_ASSIGN, myEmitter);
+        maybeBranch();                                      
+        ((NounExpr)lValue).compile(SmallcapsEmitter.OP_ASSIGN, myEmitter);
         if ("FOR_FX_ONLY" != myKind) {
             myEmitter.emitDup();
         }
-        rValue.welcome(myVisitors.forValue);
+        myVisitors.forValue.run(rValue);
         return null;
     }
 
@@ -601,13 +636,34 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
                                   String optFQN,
                                   EExpr[] auditors,
                                   EScript eScript) {
-        T.fail("XXX not yet implemented");
-//        myEnc.writeByte(OP_OBJECT);
-//        myEnc.writeUTF(optFQN);
+        StaticScope ss = eScript.staticScope();
+        String[] names = (String[]) ss.namesUsed().getKeys();
+        int numFields = names.length;
+
+        SmallcapsScript script = compileScript(eScript);
+        myEmitter.emitObject(docComment, optFQN, script, numFields);
+
+        ScopeMap sm = eScript.getScopeMap();
+        // Emit pushes of instance vars in order
+        //XXX need to sort by index into the frame
+        for (int i = numFields - 1; 0 <= i; --i) {  
+            NounExpr ne = sm.getNoun(names[i]);
+            int operation = SmallcapsOps.OP_NOUN;  //XXX either OP_NOUN or OP_SLOT
+            ne.compile(operation, myEmitter);
+        }
+
 //        myEnc.writeWholeNum(auditors.length);
 //        writeNodes(auditors);
-//        eScript.welcome(this);
         return null;
+    }
+
+    /**
+     * @return
+     */
+    private SmallcapsScript compileScript(EScript eScript) {
+        SmallcapsEncoder se = new SmallcapsEncoder();  //XXX use a Factory
+        new SmallcapsVisitorTable(se).forValue.run(eScript);
+        return se.getScript();
     }
 
     /**
@@ -647,7 +703,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
         myEmitter.emitPop();
         return null;
     }
-
+    
     /**
      * Define final variable whose value is the coercion of the specimen.
      * <pre>
@@ -676,26 +732,29 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
                                     String varName,
                                     EExpr valueGuardExpr) {
         if ("FOR_FX_ONLY" == myKind) {
-            ((NounPattern)optOriginal).getNoun().compile(OP_BIND, myEmitter);
+            ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND, myEmitter);
             myEmitter.emitCall("coerce", 2, false);
             myEmitter.emitNull();
         } else if ("FOR_CONTROL" == myKind) {
-            ((NounPattern)optOriginal).getNoun().compile(OP_BIND, myEmitter);
+            ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND, myEmitter);
             myEmitter.emitCall("coerce", 2, false);
             myEmitter.emitRot();
         } else { // FOR_VALUE
             int doneLabel = myEmitter.getLabel();
+            int doneOperands = myEmitter.getOperandHeight();
+            int doneHandlers = myEmitter.getHandlerHeight();
             myEmitter.emitFalse();
             int elsLabel = myEmitter.getLabel();
             myEmitter.emitJump(doneLabel);
+            myEmitter.setHeights(doneOperands, doneHandlers);
             myEmitter.emitTrue();
             myEmitter.emitEndHandler();
-            ((NounPattern)optOriginal).getNoun().compile(OP_BIND, myEmitter);
+            ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND, myEmitter);
             myEmitter.emitCall("coerce", 2, false);
             myEmitter.emitEjectorOnly(elsLabel);
         }
-        myEmitter.emitSwap();                                        
-        valueGuardExpr.welcome(myVisitors.forValue);
+        myEmitter.emitSwap();
+        myVisitors.forValue.run(valueGuardExpr);
         return null;
     }
 
@@ -718,7 +777,30 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
     public Object visitVarPattern(ENode optOriginal,
                                   String varName,
                                   EExpr slotGuardExpr) {
-        T.fail("XXX not yet implemented");
+        if ("FOR_FX_ONLY" == myKind) {
+            ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND_SLOT, myEmitter);
+            myEmitter.emitCall("makeSlot", 2, false);
+            myEmitter.emitNull();
+        } else if ("FOR_CONTROL" == myKind) {
+            ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND_SLOT, myEmitter);
+            myEmitter.emitCall("makeSlot", 2, false);
+            myEmitter.emitRot();
+        } else { // FOR_VALUE
+            int doneLabel = myEmitter.getLabel();
+            int doneOperands = myEmitter.getOperandHeight();
+            int doneHandlers = myEmitter.getHandlerHeight();
+            myEmitter.emitFalse();
+            int elsLabel = myEmitter.getLabel();
+            myEmitter.emitJump(doneLabel);
+            myEmitter.setHeights(doneOperands, doneHandlers);
+            myEmitter.emitTrue();
+            myEmitter.emitEndHandler();
+            ((NounPattern)optOriginal).getNoun().compile(SmallcapsEmitter.OP_BIND_SLOT, myEmitter);
+            myEmitter.emitCall("makeSlot", 2, false);
+            myEmitter.emitEjectorOnly(elsLabel);
+        }
+        myEmitter.emitSwap();                                        
+        myVisitors.forValue.run(slotGuardExpr);
         return null;
     }
 
@@ -726,49 +808,77 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      * PATT_LIST(numSubs :WholeNum) subs...
      * <p>
      * PATT_LIST(n) pops [optEjector, specimen], coerces the specimen to an
-     * EList, and checks that the size is n. If it doesn't coerce of if the
+     * EList, and checks that the size is n. If it doesn't coerce or if the
      * size doesn't match, then it escapes according to optEjector. If all
      * this succeeds, then it pushes
      * <pre>[optEjector, specimen[0], ..., optEjector, specimen[n-1]]</pre>
      * onto the stack for the subs to consume.
      */
     public Object visitListPattern(ENode optOriginal, Pattern[] subs) {
-        T.fail("XXX not yet implemented");
+        if ("FOR_CONTROL" == myKind || "FOR_FX_ONLY" == myKind) {
+            run(subs);
+            myEmitter.emitListPatt(subs.length, "FOR_FX_ONLY" == myKind);
+        } else {
+            T.fail("XXX not yet implemented");
+        }
         return null;
     }
 
     /**
-     * PATT_CDR(numSubs :WholeNum) subs... rest
+     * forControl: OP_CDR_PATT(numSubs :WholeNum) subs... rest
      * <p>
-     * PATT_CDR(n) pops [optEjector, specimen], coerces the specimen to an
+     * OP_CDR_PATT(n) pops [optEjector, specimen], coerces the specimen to an
      * EList, and checks that the size is >= n. If it doesn't coerce of if the
      * size doesn't match, then it escapes according to optEjector. If all
      * this succeeds, then it pushes
      * <pre>[optEjector, specimen[0], ..., optEjector, specimen[n-1],
      *  optEjector, specimen(n,specimen.size())]</pre>
      * onto the stack for the subs and rest to consume.
+     * 
+     * forFxOnly: the same, but without the optEjector.
      */
     public Object visitCdrPattern(ENode optOriginal,
                                   ListPattern subs,
-                                  Pattern rest) {
-        T.fail("XXX not yet implemented");
+                                  final Pattern rest) {
+        if ("FOR_CONTROL" == myKind || "FOR_FX_ONLY" == myKind) {
+            // Yucko hack alert -- contortions to get at the realSubs array
+            subs.welcome(new KernelECopyVisitor() {  // doesn't actually copy
+                public Object visitListPattern(ENode ignore, Pattern[] realSubs) {
+                    SmallcapsEncoderVisitor.this.run(rest);
+                    SmallcapsEncoderVisitor.this.run(realSubs);
+                    myEmitter.emitCdrPatt(realSubs.length, "FOR_FX_ONLY" == myKind);
+                    return null;
+                }
+            });
+        } else {
+            T.fail("XXX not yet implemented");
+        }
         return null;
     }
 
     /**
-     * PATT_SUCH_THAT patt test PATT_END_SUCH_THAT
+     * forControl: PATT_SUCH_THAT patt test
      * <p>
      * PATT_SUCH_THAT pops [optEjector, specimen] and pushes
      * [optEjector, optEjector, specimen]. patt then consumes the top two.
-     * test then pushes the result of the test, leaving
-     * [optEjector, successFlag] on the stack for PATT_END_SUCH_THAT to pop.
-     * It pops this, coerces the flag to a boolean, and, if false, escapes
-     * according to optEjector. If true, then it does nothing further.
+     * test then consumes the ejector and escapes via it if false.
+     * XXX check that this actually matches the language semantics.
      */
     public Object visitSuchThatPattern(ENode optOriginal,
                                        Pattern patt,
                                        EExpr test) {
-        T.fail("XXX not yet implemented");
+        if ("FOR_CONTROL" == myKind) {
+            run(test);                      // []
+            run(patt);                      // [optEjector]
+            myEmitter.emitUnderDup();       // [optEjector, optEjector, specimen]
+                                            // [optEjector, specimen]
+        } else if ("FOR_FX_ONLY" == myKind) {
+            run(test);                      // []
+            run(patt);                      // []
+                                            // [specimen]
+        } else {
+            T.fail("XXX not yet implemented");
+        }
         return null;
     }
 
@@ -796,7 +906,14 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
     public Object visitEScript(ENode optOriginal,
                                EMethodNode[] optMethods,
                                Matcher optMatcher) {
-        T.fail("XXX not yet implemented");
+        if (null != optMethods) {
+            for (int i = optMethods.length - 1; 0 <= i; i--) {
+                run(optMethods[i].getMethod());
+            }
+        }
+        if (null != optMatcher) {
+            run(optMatcher);
+        }
         return null;
     }
 
@@ -809,7 +926,14 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
                                Pattern[] patterns,
                                EExpr returnGuard,
                                EExpr body) {
-        T.fail("XXX not yet implemented");
+        myEmitter.emitReturn();       
+        myEmitter.emitCall("coerce", 2, false);
+        myEmitter.emitNull();
+        myEmitter.emitSwap();                                        
+        myVisitors.forValue.run(returnGuard);
+        myVisitors.forValue.run(body);
+        myVisitors.forFxOnly.run(patterns);
+        myEmitter.emitMethodHeader(verb, patterns.length);
         return null;
     }
 
@@ -819,7 +943,10 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
     public Object visitMatcher(ENode optOriginal,
                                Pattern pattern,
                                EExpr body) {
-        T.fail("XXX not yet implemented");
+        myEmitter.emitReturn();
+        myVisitors.forValue.run(body);
+        myVisitors.forFxOnly.run(pattern);
+        myEmitter.emitMatcherHeader();
         return null;
     }
 }

@@ -81,7 +81,8 @@ public class LiteralNounExpr extends TopNounExpr {
 
     public void compile(int operation, SmallcapsEmitter emitter)
     {
-        T.require(operation == SmallcapsEmitter.OP_NOUN,
+        T.require(operation == SmallcapsEmitter.OP_NOUN ||
+                    operation == SmallcapsEmitter.OP_SLOT,
                   "Can't assign to a literal");
         emitter.emitVariable(operation, SmallcapsEmitter.ADDR_LITERAL, myIndex);
     }

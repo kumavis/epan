@@ -16,6 +16,12 @@ package org.erights.e.elang.smallcaps;
  */
 public interface SmallcapsOps {
 
+    /////////////////////// Header tags ////////////////////
+    
+    int SCRIPT_METHOD = 0;
+    int SCRIPT_MATCHER = 1;
+    int SCRIPT_NO_MATCHER = 2;
+
     /////////////////////// Opcodes ////////////////////////
 
     /** [x],[] =&gt; OP_DUP =&gt; [x, x],[] */
@@ -26,11 +32,13 @@ public interface SmallcapsOps {
     final int OP_SWAP = 3;
     /** [x, y, z],[] =&gt; OP_ROT =&gt; [y, z, x],[] */
     final int OP_ROT = 4;
+    /** [x, y],[] =&gt; OP_UNDER_DUP =&gt; [x, x, y],[] */
+    final int OP_UNDER_DUP = 5;
 
     /**
      * [x],[] =&gt; OP_RETURN
      */
-    final int OP_RETURN = 5;
+    final int OP_RETURN = 6;
 
     /**
      * [],[] =&gt; OP_JUMP(label) =&gt; [],[]
@@ -182,10 +190,17 @@ public interface SmallcapsOps {
 
     /**
      * <pre>
-     * [optEjector, specimen],[] =&gt; OP_LIST(n)
+     * [optEjector, specimen],[] =&gt; OP_LIST_PATT(n)
      * =&gt; [optEjector, specimen[n-1], ... optEjector, specimen[0]],[]</pre>
      */
     final int OP_LIST_PATT = 33;
+
+    /**
+     * <pre>
+     * [specimen],[] =&gt; OP_LIST_PATT_ONLY(n)
+     * =&gt; [specimen[n-1], ... specimen[0]],[]</pre>
+     */
+    final int OP_LIST_PATT_ONLY = 34;
 
     /**
      * <pre>
@@ -193,7 +208,14 @@ public interface SmallcapsOps {
      * =&gt; [optEjector, specimen(n,specimen.size()),
      *     optEjector, specimen[n-1], ... optEjector, specimen[0]],[]</pre>
      */
-    final int OP_CDR_PATT = 34;
+    final int OP_CDR_PATT = 35;
+
+    /**
+     * <pre>
+     * [specimen],[] =&gt; OP_CDR_PATT_ONLY(n)
+     * =&gt; [specimen(n,specimen.size()), specimen[n-1], ...  specimen[0]],[]</pre>
+     */
+    final int OP_CDR_PATT_ONLY = 36;
 
 
     ////////////////////// Opcodes with addressing modes /////////////////
@@ -253,4 +275,6 @@ public interface SmallcapsOps {
     final int ADDR_LITERAL = 4;
     /** Accesses the value of the slot at the index'th outer variable. */
     final int ADDR_OUTER_SLOT = 5;
+    /** XXX wtf is this? */
+    final int ADDR_LITERAL_SLOT = 6;
 }

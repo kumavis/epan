@@ -22,7 +22,7 @@ public class GlobalLiterals {
     /**
      * Add a literal and return its index.
      */
-    /*package*/ int push(Object value) {
+    /*package*/ synchronized int push(Object value) {
         int i = myLiterals.size();
         myLiterals.push(value);
         return i;

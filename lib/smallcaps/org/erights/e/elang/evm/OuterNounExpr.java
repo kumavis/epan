@@ -96,8 +96,10 @@ public class OuterNounExpr extends TopNounExpr {
     public void compile(int operation, SmallcapsEmitter emitter)
     {
         T.require(operation == SmallcapsEmitter.OP_NOUN ||
-                  operation == SmallcapsEmitter.OP_BIND,
-                  "Can't assign to an outer");  //XXX izzatso?
+                    operation == SmallcapsEmitter.OP_SLOT ||
+                    operation == SmallcapsEmitter.OP_BIND ||
+                    operation == SmallcapsEmitter.OP_BIND_SLOT,
+                  "Can't assign to an outer");
         emitter.emitVariable(operation, SmallcapsEmitter.ADDR_OUTER_SLOT, myIndex);
     }
 

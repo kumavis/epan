@@ -3,8 +3,6 @@ package org.erights.e.elang.smallcaps;
 // Copyright 2002 Combex, Inc. under the terms of the MIT X license
 // found at http://www.opensource.org/licenses/mit-license.html ...............
 
-import org.erights.e.elang.evm.EExpr;
-import org.erights.e.elang.evm.EScript;
 import org.erights.e.elib.base.SourceSpan;
 
 import java.math.BigInteger;
@@ -21,6 +19,17 @@ import java.math.BigInteger;
 public interface SmallcapsEmitter {
 
     /**
+     * Record that `span' in source produced lowLabel..!highLabel.
+     */
+    void associateSourceLocation(int lowLabel, int highLabel, SourceSpan span);
+
+    void emitContourTop();
+    
+    void emitMethodHeader(String name, int arity);
+    
+    void emitMatcherHeader();
+
+    /**
      * Return a value representing the current position in the code
      * buffer.
      * <p>
@@ -29,20 +38,17 @@ public interface SmallcapsEmitter {
      */
     int getLabel();
 
-    /**
-     * Record that `span' in source produced lowLabel..!highLabel.
-     */
-    void associateSourceLocation(int lowLabel, int highLabel, SourceSpan span);
-
-    /**
-     * Emit the header preceding the top of an allocation contour, such as a
-     * top-level expression, a method head & body, or a matcher head & body.
-     */
-    void emitContourTop();
+    //XXX these should be replaced by some variant on getLabel()/emitJump()
+    // where the `label' holds the stack heights as well
+    int getOperandHeight();
+    int getHandlerHeight();
+    void setHeights(int operandHeight, int handlerHeight);
 
     // Each remaining emit method prepends one Smallcaps instruction
     // to the current instruction buffer.  The instructions should be
     // emitted from back to front.
+
+    void emitReturn();    
 
     void emitDup();
 
@@ -51,6 +57,8 @@ public interface SmallcapsEmitter {
     void emitSwap();
 
     void emitRot();
+
+    void emitUnderDup();
 
     void emitJump(int label);
 
@@ -90,12 +98,12 @@ public interface SmallcapsEmitter {
     // XXX fill in
     void emitObject(String docComment,
                     String optFQN,
-                    EExpr[] auditors,
-                    EScript eScript);
+                    SmallcapsScript script,
+                    int numFields);
 
-    void emitListPatt(int n);
+    void emitListPatt(int n, boolean only);
 
-    void emitCdrPatt(int n);
+    void emitCdrPatt(int n, boolean only);
 
     void emitVariable(int operation, int addressingMode, int index);
     
@@ -110,5 +118,6 @@ public interface SmallcapsEmitter {
     int ADDR_LOCAL = SmallcapsOps.ADDR_LOCAL;
     int ADDR_LOCAL_SLOT = SmallcapsOps.ADDR_LOCAL_SLOT;
     int ADDR_LITERAL = SmallcapsOps.ADDR_LITERAL;
+    int ADDR_LITERAL_SLOT = SmallcapsOps.ADDR_LITERAL_SLOT;
     int ADDR_OUTER_SLOT = SmallcapsOps.ADDR_OUTER_SLOT;
 }

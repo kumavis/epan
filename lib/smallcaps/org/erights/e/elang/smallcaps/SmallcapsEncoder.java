@@ -4,12 +4,10 @@ package org.erights.e.elang.smallcaps;
 // found at http://www.opensource.org/licenses/mit-license.html ...............
 
 import org.erights.e.develop.assertion.T;
-import org.erights.e.develop.exception.ExceptionMgr;
-import org.erights.e.elang.evm.EExpr;
-import org.erights.e.elang.evm.EScript;
 import org.erights.e.elib.base.SourceSpan;
+import org.erights.e.elib.tables.FlexList;
+import org.erights.e.elib.tables.FlexMap;
 
-import java.io.UnsupportedEncodingException;
 import java.math.BigInteger;
 
 /**
@@ -22,6 +20,8 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
 
     /**
      * Encoded bytes in reverse order, with possible slop space at the array's end.
+     * XXX if we stored them in forward order but pushing down from the top,
+     * we could use System.arraycopy in writeBytes()
      */
     private byte[] myBuf;
 
@@ -29,6 +29,17 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
      * How many bytes are encoded so far.
      */
     private int myCodeSize;
+
+    private final FlexMap myStrings;
+    
+    private final FlexList myScripts;
+    
+    private final FlexList myMethods;
+    
+    /**
+     * -1 if no matcher, else the matcher's label within myBuf.
+     */
+    private int myMatcherLabel;
 
     /**
      * The depth the operand stack will have at runtime just before the 
@@ -53,11 +64,15 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     private int myMaxHandlers;
 
     /**
-     *
+     * Make a new encoder, initially empty.
      */
     SmallcapsEncoder() {
         myBuf = new byte[128];
         myCodeSize = 0;
+        myStrings = FlexMap.fromTypes(String.class, Integer.class);
+        myScripts = FlexList.fromType(SmallcapsScript.class);
+        myMethods = FlexList.fromType(SmallcapsMethod.class);
+        myMatcherLabel = -1;
         myNumOperands = myMaxOperands = myNumHandlers = myMaxHandlers = 0;
         writeOpcode(OP_RETURN, -1, 0);
     }
@@ -78,14 +93,65 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         return myCodeSize;
     }
 
+    /**
+     * @param label
+     */
+    private void writeLabel(int label) {
+        writeWholeNum(myCodeSize - label);
+    }
+
+    /**
+     * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#getOperandHeight()
+     */
+    public int getOperandHeight() {
+        return myNumOperands;
+    }
+
+    /**
+     * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#getHandlerHeight()
+     */
+    public int getHandlerHeight() {
+        return myNumHandlers;
+    }
+
+    /**
+     * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#setHeights(int, int)
+     */
+    public void setHeights(int operandHeight, int handlerHeight) {
+        myNumOperands = operandHeight;
+        myNumHandlers = handlerHeight;
+    }
+
     public void emitContourTop() {
         writeWholeNum(myMaxHandlers);
         writeWholeNum(myMaxOperands);
 
         // Reset for the next contour
-        //XXX we'll need an OP_RETURN too if we go for this resetting business
-        // (probably we should have an emitReturn() method instead)
-        // myNumOperands = myMaxOperands = myNumHandlers = myMaxHandlers = 0;
+        myNumOperands = myMaxOperands = myNumHandlers = myMaxHandlers = 0;
+    }
+
+    /**
+     * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#emitMethodHeader(java.lang.String, int)
+     */
+    public void emitMethodHeader(String verb, int arity) {
+        emitContourTop();
+        myMethods.push(new SmallcapsMethod(verb, arity, myCodeSize));
+    }
+
+    /**
+     * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#emitMatcherHeader()
+     */
+    public void emitMatcherHeader() {
+        T.require(-1 == myMatcherLabel, "Multiple matchers defined");
+        emitContourTop();
+        myMatcherLabel = myCodeSize;
+    }
+
+    /**
+     * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#emitReturn()
+     */
+    public void emitReturn() {
+        writeOpcode(OP_RETURN, -1, 0);
     }
 
     public void emitDup() {
@@ -104,8 +170,15 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         writeOpcode(OP_ROT, 0, 0);
     }
 
+    /**
+     * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#emitUnderDup()
+     */
+    public void emitUnderDup() {
+        writeOpcode(OP_UNDER_DUP, -2 + 3, 0);
+    }
+
     public void emitJump(int label) {
-        writeWholeNum(myCodeSize - label);
+        writeLabel(label);
         writeOpcode(OP_JUMP, 0, 0);
     }
 
@@ -131,27 +204,27 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
 
     private void emitInvoke(int opcode, String verb, int arity, int pushed) {
         writeWholeNum(arity);
-        writeUTF(verb);
+        writeString(verb);
         writeOpcode(opcode, -arity - 1 + pushed, 0);
     }
 
     public void emitEjectorOnly(int label) {
-        writeWholeNum(myCodeSize - label);
+        writeLabel(label);
         writeOpcode(OP_EJECTOR_ONLY, 1, 1);
     }
 
     public void emitEjector(int label) {
-        writeWholeNum(myCodeSize - label);
+        writeLabel(label);
         writeOpcode(OP_EJECTOR, 1, 1);
     }
 
     public void emitTry(int label) {
-        writeWholeNum(myCodeSize - label);
+        writeLabel(label);
         writeOpcode(OP_TRY, 0, 1);
     }
 
     public void emitUnwind(int label) {
-        writeWholeNum(myCodeSize - label);
+        writeLabel(label);
         writeOpcode(OP_UNWIND, 0, 1);
     }
 
@@ -180,7 +253,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     }
 
     public void emitString(String str) {
-        writeUTF(str);
+        writeString(str);
         writeOpcode(OP_STRING, 1, 0);
     }
 
@@ -202,19 +275,39 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
 
     public void emitObject(String docComment,
                            String optFQN,
-                           EExpr[] auditors,
-                           EScript eScript) {
-        // XXX fill in
+                           SmallcapsScript script,
+                           int numFields) {
+        //XXX fill in
+        int index = myScripts.size();
+        myScripts.push(script);
+        writeWholeNum(index);
+        writeWholeNum(numFields);
+        writeOpcode(OP_OBJECT, 1, 0);
     }
 
-    public void emitListPatt(int n) {
+
+    /**
+     * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#emitListPatt(int, boolean)
+     */
+    public void emitListPatt(int n, boolean only) {
         writeWholeNum(n);
-        writeOpcode(OP_LIST_PATT, -2 + 2 * n, 0);
+        if (only) {
+            writeOpcode(OP_LIST_PATT_ONLY, -1 + n, 0);
+        } else {
+            writeOpcode(OP_LIST_PATT, -2 + 2 * n, 0);
+        }
     }
 
-    public void emitCdrPatt(int n) {
+    /**
+     * @see org.erights.e.elang.smallcaps.SmallcapsEmitter#emitCdrPatt(int, boolean)
+     */
+    public void emitCdrPatt(int n, boolean only) {
         writeWholeNum(n);
-        writeOpcode(OP_CDR_PATT, -2 + 2 * n, 0);
+        if (only) {
+            writeOpcode(OP_CDR_PATT_ONLY, -1 + (n + 1), 0);
+        } else {
+            writeOpcode(OP_CDR_PATT, -2 + 2 * (n + 1), 0);
+        }
     }
 
     public void emitVariable(int operation, int addressingMode, int index) {
@@ -225,23 +318,19 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         writeOpcode(operation + addressingMode, stackDelta, 0);
     }
 
-/*
-    public void emitAssign(int addressingMode, int index) {
-        writeWholeNum(index);
-        writeOpcode(OP_ASSIGN + addressingMode, -1, 0);
+    SmallcapsScript getScript() {
+        //XXX resolve method/matcher labels 
+        return new SmallcapsScript((String[]) myStrings.sortValues().getKeys(), 
+                                   myScripts.snapshot(), 
+                                   myMethods.snapshot(),
+                                   myMatcherLabel,
+                                   copyBytes());
     }
-
-    public void emitBind(int addressingMode, int index, boolean slot) {
-        writeWholeNum(index);
-        int baseOpcode = (slot ? OP_BIND_SLOT : OP_BIND);
-        writeOpcode(baseOpcode + addressingMode, -1, 0);
-    }
-*/
 
     /**
-     *
+     * Return an array of the encoded bytes, in forward order.
      */
-    byte[] copyBytes() {
+    private byte[] copyBytes() {
         byte[] result = new byte[myCodeSize];
         int r = 0;
         for (int i = myCodeSize - 1; 0 <= i; i--) {
@@ -251,7 +340,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     }
 
     /**
-     *
+     * Prepend a byte to the encoded output.
      */
     private void writeByte(int byt) {
         int oldLen = myBuf.length;
@@ -265,11 +354,12 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
 
     /**
      * Write an opcode and adjust the stack depths.
+     * 
      * @param deltaOperands the change in operand-stack depth from before to after
      *        this instruction
      * @param deltaHandlers the change in handler-stack depth
      */
-    void writeOpcode(int opcode, int deltaOperands, int deltaHandlers) {
+    private void writeOpcode(int opcode, int deltaOperands, int deltaHandlers) {
         writeByte(opcode);
         myNumOperands -= deltaOperands;
         if (myNumOperands > myMaxOperands) {
@@ -282,9 +372,9 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     }
 
     /**
-     *
+     * Prepend bytes as a block.
      */
-    void writeBytes(byte[] bytes) {
+    private void writeBytes(byte[] bytes) {
         int oldLen = myBuf.length;
         int newNextByte = myCodeSize + bytes.length;
         if (newNextByte > oldLen) {
@@ -303,7 +393,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
      * "http://waterken.com/dev/Doc/doc-code/index.html#ExtensionNumber"
      * >Waterken Doc ExtensionNumber</a> format?
      */
-    static int numDocBytes(BigInteger wholeNum) {
+    private static int numDocBytes(BigInteger wholeNum) {
         int signum = wholeNum.signum();
         T.require(signum >= 0,
                   "Non-negative integer expected: ", wholeNum);
@@ -315,17 +405,17 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     }
 
     /**
-     * Encodes a whole number (a non-negative integer) using the <a href=
+     * Encode a whole number (a non-negative integer) using the <a href=
      * "http://waterken.com/dev/Doc/doc-code/index.html#ExtensionNumber"
      * >Waterken Doc ExtensionNumber</a> format, written using just enough
      * bytes.
      */
-    void writeWholeNum(BigInteger wholeNum) {
+    private void writeWholeNum(BigInteger wholeNum) {
         writeWholeNum(wholeNum, numDocBytes(wholeNum));
     }
 
     /**
-     * Encodes a whole number (a non-negative integer) using the <a href=
+     * Encode a whole number (a non-negative integer) using the <a href=
      * "http://waterken.com/dev/Doc/doc-code/index.html#ExtensionNumber"
      * >Waterken Doc ExtensionNumber</a> format, zero-extended to fit into
      * numBytes bytes.
@@ -334,7 +424,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
      * wholeNum == 0. By "zero extended", we mean extended with leading 0x80
      * bytes, in keeping with the ExtensionNumber format.
      */
-    void writeWholeNum(BigInteger wholeNum, int numBytes) {
+    private void writeWholeNum(BigInteger wholeNum, int numBytes) {
         int signum = wholeNum.signum();
         T.require(signum >= 0,
                   "Non-negative integer expected: ", wholeNum);
@@ -357,7 +447,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
      * Just like {@link #writeWholeNum(BigInteger)}, but when the argument
      * already fits in a Java <tt>int</tt>.
      */
-    void writeWholeNum(int wholeNum) {
+    private void writeWholeNum(int wholeNum) {
         writeWholeNum(BigInteger.valueOf(wholeNum));
     }
 
@@ -365,39 +455,47 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
      * Just like {@link #writeWholeNum(BigInteger, int)}, but when the
      * argument already fits in a Java <tt>int</tt>.
      */
-    void writeWholeNum(int wholeNum, int numBytes) {
+    private void writeWholeNum(int wholeNum, int numBytes) {
         writeWholeNum(BigInteger.valueOf(wholeNum), numBytes);
     }
 
     /**
-     * Writes out a String of Unicode characters in UTF-8.
+     * Write out a String of Unicode characters in UTF-8.
      */
-    void writeUTF(String str) {
-        byte[] bytes;
-        try {
-            bytes = str.getBytes("UTF-8");
-        } catch (UnsupportedEncodingException uee) {
-            throw ExceptionMgr.asSafe(uee);
-        }
-        writeBytes(bytes);
-        writeWholeNum(bytes.length);
+    private void writeString(String str) {
+        writeWholeNum(stringIndex(str));
     }
 
     /**
-     * Writes out a unicode character as a high-order byte followed by a low
+     * @param str
+     * @return
+     */
+    private int stringIndex(String str) {
+        Integer value = (Integer) myStrings.get(str, null);
+        if (null == value) {
+            int index = myStrings.size();
+            myStrings.put(str, new Integer(index));
+            return index;
+        } else {
+            return value.intValue();
+        }
+    }
+
+    /**
+     * Write out a unicode character as a high-order byte followed by a low
      * order byte.
      */
-    void writeChar(char c) {
+    private void writeChar(char c) {
         writeByte(c & 0xFF);
         writeByte((c >> 8) & 0xFF);
     }
 
     /**
-     * Writes out a float64 as 8 bytes according to {@link
+     * Write out a float64 as 8 bytes according to {@link
      * Double#doubleToLongBits(double)}, written out most significant byte
      * first.
      */
-    void writeFloat64(double float64) {
+    private void writeFloat64(double float64) {
         long bits = Double.doubleToLongBits(float64);
         for (int i = 0; i < 8; ++i) {
             writeByte((int)(bits >> (i * 8)) & 0xFF);

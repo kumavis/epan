@@ -98,8 +98,7 @@ class ScopeMaker {
         Twine source = Twine.fromString(srcstr);
         Slot slot = new LazyEvalSlot(scope, source);
         int i = GlobalLiterals.THE_ONE.push(slot);
-        //XXX pass i in
-        myBindings.put(name, new LiteralSlotNounExpr(null, name, slot));
+        myBindings.put(name, new LiteralSlotNounExpr(null, name, slot, i));
     }
 
     /**
