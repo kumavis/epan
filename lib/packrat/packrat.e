@@ -216,8 +216,8 @@ def makeNonterminal(name, pe) :any {
 # Match what PE matches and return the same result, but without
 # consuming any input.
 # TESTME
-def makeLookahead(pe) :any {
-    def lookahead(stream, i) :any {
+def makeFollowedBy(pe) :any {
+    def followedBy(stream, i) :any {
         def parse1 := pe(stream, i)
         if (parse1 =~ [result1, i1, err1]) {
             return [result1, i, err1]
@@ -225,13 +225,13 @@ def makeLookahead(pe) :any {
             return parse1
         }
     }
-    return lookahead
+    return followedBy
 }
 
 # Succeed (without consuming input) when PE fails, and vice-versa.
 # TESTME
-def makeNot(pe) :any {
-    def not(stream, i) :any {
+def makeNotFollowedBy(pe) :any {
+    def notFollowedBy(stream, i) :any {
         def parse1 := pe(stream, i)
         if (parse1 =~ [result1, i1, err1]) {
             return err1
@@ -239,7 +239,7 @@ def makeNot(pe) :any {
             return [null, i, parse1]
         }
     }
-    return not
+    return notFollowedBy
 }
 
 
@@ -260,8 +260,7 @@ def parse(pe, string) :any {
 
 # Return true iff pe parses the whole input string.
 def fullParse(pe, string) :boolean {
-    def [result1, i1, err1] := parse(pe, string)
-    return null != i1 && i1 == string.size()
+    return parse(pe, string) =~ [result1, i1, err1] && i1 == string.size()
 }
 
 def showParse(pe, string, out) :void {
