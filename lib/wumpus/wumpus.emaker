@@ -1,7 +1,8 @@
 # A simplified version of Gregory Yob's `Hunt The Wumpus',
 # intended as an example to convert into a distributed version.
 # (Then we'll add back the extra stuff like super-bats.)
-
+#
+# http://www.atariarchives.org/morebasicgames/showpage.php?page=179
 
 # Caves have neighboring caves and contain things.
 
