@@ -85,7 +85,7 @@ import java.math.BigInteger;
  * push and pop values on the handler stack in handling subexpressions and
  * subpatterns.
  * <p>
- * Besides exiting normally, an expression may exit abrubtly -- with a thrown
+ * Besides exiting normally, an expression may exit abruptly -- with a thrown
  * exception, a thrown error, or an ejection. All are forms of non-local exit.
  * In this case, the top handler on the handler stack is invoked. What happens
  * then is up to it.
@@ -102,7 +102,7 @@ import java.math.BigInteger;
  * <i>falls through</i>. If the boolean would have been <tt>false</tt>, then
  * the expression exits abruptly according to optEjector -- it
  * <i>branches</i>. Finally, if the expression generated forValue would have
- * exited abruply, then the expression generated forControl exits abruptly in
+ * exited abruptly, then the expression generated forControl exits abruptly in
  * the same manner -- by invoking the top handler on the handler stack. As
  * with other normal exits, when falling through, the operand stack must be in
  * the correct state (in this case, as it was after [optEjector] was popped).
@@ -398,7 +398,7 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      * typically bound by) hatchPatt. If this ejector is invoked, stacks are
      * truncated back to what they were as when the OP_EJECTOR_ONLY was
      * executed, the ejector is disabled, and control is transfered to
-     * doneLabel:. In the forFxOnly case, the ejector is useful for early exit
+     * doneLabel. In the forFxOnly case, the ejector is useful for early exit
      * but nothing more.
      * <pre>
      * forValue: OP_EJECTOR(doneLabel)

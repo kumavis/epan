@@ -1,5 +1,7 @@
 package org.erights.e.elang.smallcaps;
 
+import org.erights.e.elang.evm.EExpr;
+
 // Copyright 2002 Combex, Inc. under the terms of the MIT X license
 // found at http://www.opensource.org/licenses/mit-license.html ...............
 
@@ -41,10 +43,10 @@ class SmallcapsVisitorTable {
     /**
      *
      */
-//     static public byte[] encodeEExpr(EExpr eExpr, Emitter emitter) {
-//         SmallcapsVisitorTable visitors = new SmallcapsVisitorTable(emitter);
-//         visitors.forValue.run(eExpr);
-//         emitter.emitContourTop();
-//         return emitter.copyBytes();
-//     }
+    static public byte[] encodeEExpr(EExpr eExpr, SmallcapsEncoder encoder) {
+        SmallcapsVisitorTable visitors = new SmallcapsVisitorTable(encoder);
+        visitors.forValue.run(eExpr);
+        encoder.emitContourTop();
+        return encoder.copyBytes();
+    }
 }

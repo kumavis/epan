@@ -85,7 +85,7 @@ public interface SmallcapsEmitter {
 
     void emitNull();
 
-    // XXX for ADDR_LITERAL.  But what's that for, exactly?
+    // XXX for ADDR_LITERAL. Should probably take an index instead.
     void emitLiteral(Object obj);
 
     void emitScope();

@@ -238,7 +238,7 @@ public class SmallcapsActivation implements SmallcapsOps {
      * @return
      */
     private int readLabel() {
-        return readWholeInt();
+        return readWholeInt();	// XXX add myPC here?
     }
 
     /**
@@ -563,11 +563,12 @@ public class SmallcapsActivation implements SmallcapsOps {
                     EList list = (EList)EListGuard.coerce(specimen,
                                                           optEjector);
                     int len = list.size();
-                    String problem = "a " + len +
-                      " size list doesn't match a >= " +
-                      n + " size list pattern";
-                    if (len < n)
+                    if (len < n) {
+			String problem = "a " + len +
+			    " size list doesn't match a >= " +
+			    n + " size list pattern";
                         throw Thrower.toEject(optEjector, problem);
+		    }
                     push(optEjector);
                     push(list.run(n, len));
                     for (int i = n - 1; 0 <= i; i--) {
