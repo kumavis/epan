@@ -6,6 +6,7 @@ package org.erights.e.elang.smallcaps;
 import org.erights.e.elang.evm.EExpr;
 import org.erights.e.elang.evm.StaticScope;
 import org.erights.e.elang.scope.EvalContext;
+import org.erights.e.elang.scope.Scope;
 import org.erights.e.elang.visitors.ETreeVisitor;
 import org.erights.e.elib.oldeio.TextWriter;
 import org.erights.e.elib.tables.ConstList;
@@ -62,6 +63,14 @@ public class SmallcapsExpr extends EExpr {
         return myExprTree.matchBind(args, specimen, bindings);
     }
 
+    /**
+     * We need to override top-level eval/1 because the default method
+     * transforms us back into a Bound-E expression and then evaluates that.
+     */
+    public Object eval(Scope scope) {
+        return EExpr.eval(this, scope, 100);  //XXX need maxLocals!
+    }
+    
     /**
      *
      */

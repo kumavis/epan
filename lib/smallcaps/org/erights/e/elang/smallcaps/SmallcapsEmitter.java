@@ -85,9 +85,6 @@ public interface SmallcapsEmitter {
 
     void emitNull();
 
-    // XXX for ADDR_LITERAL. Should probably take an index instead.
-    void emitLiteral(Object obj);
-
     void emitScope();
 
     // XXX fill in
@@ -100,10 +97,18 @@ public interface SmallcapsEmitter {
 
     void emitCdrPatt(int n);
 
-    // XXX or something
-    void emitNoun(int addressingMode, int index, boolean slot);
+    void emitVariable(int operation, int addressingMode, int index);
+    
+    int OP_NOUN = SmallcapsOps.OP_NOUN;
+    int OP_SLOT = SmallcapsOps.OP_SLOT;
+    int OP_ASSIGN = SmallcapsOps.OP_ASSIGN;
+    int OP_BIND = SmallcapsOps.OP_BIND;
+    int OP_BIND_SLOT = SmallcapsOps.OP_BIND_SLOT;
 
-    void emitAssign(int addressingMode, int index);
-
-    void emitBind(int addressingMode, int index, boolean slot);
+    int ADDR_FRAME = SmallcapsOps.ADDR_FRAME;
+    int ADDR_FRAME_SLOT = SmallcapsOps.ADDR_FRAME_SLOT;
+    int ADDR_LOCAL = SmallcapsOps.ADDR_LOCAL;
+    int ADDR_LOCAL_SLOT = SmallcapsOps.ADDR_LOCAL_SLOT;
+    int ADDR_LITERAL = SmallcapsOps.ADDR_LITERAL;
+    int ADDR_OUTER_SLOT = SmallcapsOps.ADDR_OUTER_SLOT;
 }

@@ -21,18 +21,35 @@ import java.math.BigInteger;
 public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
 
     /**
-     * Encoded bytes in reverse order.
+     * Encoded bytes in reverse order, with possible slop space at the array's end.
      */
     private byte[] myBuf;
 
     /**
-     *
+     * How many bytes are encoded so far.
      */
     private int myCodeSize;
 
+    /**
+     * The depth the operand stack will have at runtime just before the 
+     * most-recently-emitted instruction executes.
+     */
     private int myNumOperands;
+    
+    /**
+     * The maximum depth of the operand stack in code emitted so far.
+     */
     private int myMaxOperands;
+    
+    /**
+     * The depth the handler stack will have at runtime just before the 
+     * most-recently-emitted instruction executes.
+     */
     private int myNumHandlers;
+    
+    /**
+     * The maximum depth of the handler stack in code emitted so far.
+     */
     private int myMaxHandlers;
 
     /**
@@ -41,6 +58,8 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     SmallcapsEncoder() {
         myBuf = new byte[128];
         myCodeSize = 0;
+        myNumOperands = myMaxOperands = myNumHandlers = myMaxHandlers = 0;
+        writeOpcode(OP_RETURN, -1, 0);
     }
 
 
@@ -64,7 +83,9 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         writeWholeNum(myMaxOperands);
 
         // Reset for the next contour
-        myNumOperands = myMaxOperands = myNumHandlers = myMaxHandlers = 0;
+        //XXX we'll need an OP_RETURN too if we go for this resetting business
+        // (probably we should have an emitReturn() method instead)
+        // myNumOperands = myMaxOperands = myNumHandlers = myMaxHandlers = 0;
     }
 
     public void emitDup() {
@@ -175,10 +196,6 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         writeOpcode(OP_NULL, 1, 0);
     }
 
-    public void emitLiteral(Object obj) {
-        // XXX fill in
-    }
-
     public void emitScope() {
         writeOpcode(OP_SCOPE, 1, 0);
     }
@@ -200,12 +217,15 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         writeOpcode(OP_CDR_PATT, -2 + 2 * n, 0);
     }
 
-    public void emitNoun(int addressingMode, int index, boolean slot) {
+    public void emitVariable(int operation, int addressingMode, int index) {
         writeWholeNum(index);
-        int baseOpcode = (slot ? OP_SLOT : OP_NOUN);
-        writeOpcode(baseOpcode + addressingMode, 1, 0);
+        int stackDelta = 
+          (operation == SmallcapsOps.OP_SLOT || 
+            operation == SmallcapsOps.OP_NOUN ? 1 : -1);
+        writeOpcode(operation + addressingMode, stackDelta, 0);
     }
 
+/*
     public void emitAssign(int addressingMode, int index) {
         writeWholeNum(index);
         writeOpcode(OP_ASSIGN + addressingMode, -1, 0);
@@ -216,7 +236,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
         int baseOpcode = (slot ? OP_BIND_SLOT : OP_BIND);
         writeOpcode(baseOpcode + addressingMode, -1, 0);
     }
-
+*/
 
     /**
      *
@@ -244,15 +264,18 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
     }
 
     /**
-     *
+     * Write an opcode and adjust the stack depths.
+     * @param deltaOperands the change in operand-stack depth from before to after
+     *        this instruction
+     * @param deltaHandlers the change in handler-stack depth
      */
     void writeOpcode(int opcode, int deltaOperands, int deltaHandlers) {
         writeByte(opcode);
-        myNumOperands += deltaOperands;
+        myNumOperands -= deltaOperands;
         if (myNumOperands > myMaxOperands) {
             myMaxOperands = myNumOperands;
         }
-        myNumHandlers += deltaHandlers;
+        myNumHandlers -= deltaHandlers;
         if (myNumHandlers > myMaxHandlers) {
             myMaxHandlers = myNumHandlers;
         }
@@ -288,7 +311,7 @@ public class SmallcapsEncoder implements SmallcapsOps, SmallcapsEmitter {
             return 1;
         }
         int numBits = wholeNum.bitLength();
-        return (numBits + 6) % 7;
+        return (numBits + 6) / 7;
     }
 
     /**

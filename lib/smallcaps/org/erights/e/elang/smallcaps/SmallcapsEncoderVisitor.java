@@ -550,8 +550,9 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      * (OP_NOUN+addrMode)(index)</pre>
      */
     public Object visitNounExpr(ENode optOriginal, String varName) {
-        //Must change visitor interface for this, or something
-        T.fail("XXX not yet implemented");
+        T.require(null != optOriginal, "NounExpr node expected");
+        branchify();
+        ((NounExpr)optOriginal).compile(OP_NOUN, myEmitter);
         return null;
     }
 
@@ -561,7 +562,9 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
      * (OP_SLOT+addrMode)(index)</pre>
      */
     public Object visitSlotExpr(ENode optOriginal, AtomicExpr noun) {
-        T.fail("XXX not yet implemented");
+        T.require(null != optOriginal, "NounExpr node expected");
+        branchify();
+        ((NounExpr)optOriginal).compile(OP_SLOT, myEmitter);
         return null;
     }
 
@@ -581,10 +584,12 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
     public Object visitAssignExpr(ENode optOriginal,
                                   AtomicExpr lValue,
                                   EExpr rValue) {
-        T.fail("XXX not yet implemented");
-//        rValue.welcome(this);
-//        myEnc.writeByte(OP_ASSIGN);
-//        lValue.welcome(this);
+        branchify();                                      
+        ((NounExpr)lValue).compile(OP_ASSIGN, myEmitter);
+        if ("FOR_FX_ONLY" != myKind) {
+            myEmitter.emitDup();
+        }
+        rValue.welcome(myVisitors.forValue);
         return null;
     }
 
@@ -670,7 +675,27 @@ class SmallcapsEncoderVisitor implements ETreeVisitor, SmallcapsOps {
     public Object visitFinalPattern(ENode optOriginal,
                                     String varName,
                                     EExpr valueGuardExpr) {
-        T.fail("XXX not yet implemented");
+        if ("FOR_FX_ONLY" == myKind) {
+            ((NounPattern)optOriginal).getNoun().compile(OP_BIND, myEmitter);
+            myEmitter.emitCall("coerce", 2, false);
+            myEmitter.emitNull();
+        } else if ("FOR_CONTROL" == myKind) {
+            ((NounPattern)optOriginal).getNoun().compile(OP_BIND, myEmitter);
+            myEmitter.emitCall("coerce", 2, false);
+            myEmitter.emitRot();
+        } else { // FOR_VALUE
+            int doneLabel = myEmitter.getLabel();
+            myEmitter.emitFalse();
+            int elsLabel = myEmitter.getLabel();
+            myEmitter.emitJump(doneLabel);
+            myEmitter.emitTrue();
+            myEmitter.emitEndHandler();
+            ((NounPattern)optOriginal).getNoun().compile(OP_BIND, myEmitter);
+            myEmitter.emitCall("coerce", 2, false);
+            myEmitter.emitEjectorOnly(elsLabel);
+        }
+        myEmitter.emitSwap();                                        
+        valueGuardExpr.welcome(myVisitors.forValue);
         return null;
     }
 

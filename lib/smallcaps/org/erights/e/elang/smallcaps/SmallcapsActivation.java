@@ -5,11 +5,14 @@ package org.erights.e.elang.smallcaps;
 
 import org.erights.e.develop.assertion.T;
 import org.erights.e.develop.exception.ExceptionMgr;
+import org.erights.e.elang.interp.GlobalLiterals;
 import org.erights.e.elang.scope.EvalContext;
 import org.erights.e.elib.base.ClassDesc;
 import org.erights.e.elib.base.Ejector;
 import org.erights.e.elib.prim.E;
 import org.erights.e.elib.prim.Thrower;
+import org.erights.e.elib.slot.FinalSlotMaker;
+import org.erights.e.elib.slot.Slot;
 import org.erights.e.elib.tables.EList;
 import org.erights.e.elib.util.OneArgFunc;
 
@@ -440,7 +443,7 @@ public class SmallcapsActivation implements SmallcapsOps {
                 // [...],[...] => handler.drop(pc) => [returner(pc)],[]
                 {
                     int label = readLabel();
-                    T.fail("XXX unimplemented");
+                    T.fail("XXX unimplemented OP_UNWIND");
                     break;
                 }
 
@@ -517,7 +520,7 @@ public class SmallcapsActivation implements SmallcapsOps {
             case OP_SCOPE:
                 // [],[] => OP_SCOPE => [scope],[]
                 {
-                    T.fail("XXX unimplemented");
+                    T.fail("XXX unimplemented OP_SCOPE");
                     break;
                 }
 
@@ -526,7 +529,7 @@ public class SmallcapsActivation implements SmallcapsOps {
                 // => OP_OBJECT(<i>seeBelow</i>) => [object],[]
                 {
                     // XXX to be written
-                    T.fail("XXX unimplemented");
+                    T.fail("XXX unimplemented OP_OBJECT");
                     break;
                 }
 
@@ -578,63 +581,109 @@ public class SmallcapsActivation implements SmallcapsOps {
                     break;
                 }
 
-            case OP_NOUN + ADDR_FRAME:
-            case OP_NOUN + ADDR_FRAME_SLOT:
-            case OP_NOUN + ADDR_LOCAL:
-            case OP_NOUN + ADDR_LOCAL_SLOT:
-            case OP_NOUN + ADDR_LITERAL: // XXX what's this for?
-            case OP_NOUN + ADDR_OUTER_SLOT:
+
+                // XXX this is bloody tiresome.  we should just have
+                // SLOT_VALUE and MAKE_SLOT opcodes, and let superinstructions
+                // combine the common combos as an optimization later.
+                
                 // [],[] => (OP_NOUN+addrMode)(index) => [value],[]
+            case OP_NOUN + ADDR_FRAME:
                 {
-                    T.fail("XXX unimplemented");
+                    push(myCtx.field(readWholeInt()));
+                    break;
+                }
+            case OP_NOUN + ADDR_FRAME_SLOT:
+                {
+                    Slot slot = (Slot) myCtx.field(readWholeInt());
+                    //XXX can this invoke arbitrary code?  and likewise on down
+                    Object value = slot.getValue();
+                    push(value);
+                    break;
+                }
+            case OP_NOUN + ADDR_LOCAL:
+                {
+                    push(myCtx.local(readWholeInt()));
+                    break;
+                }
+            case OP_NOUN + ADDR_LOCAL_SLOT:
+                {
+                    Slot slot = (Slot) myCtx.local(readWholeInt());
+                    Object value = slot.getValue();
+                    push(value);
+                    break;
+                }
+            case OP_NOUN + ADDR_LITERAL:
+                {
+                    push(GlobalLiterals.THE_ONE.get(readWholeInt()));
+                    break;
+                }
+            case OP_NOUN + ADDR_OUTER_SLOT:
+                {
+                    Slot slot = myCtx.outer(readWholeInt());
+                    Object value = slot.getValue();
+                    push(value);
                     break;
                 }
 
+                // [],[] => (OP_SLOT+addrMode)(index) => [slot],[]
             case OP_SLOT + ADDR_FRAME:
             case OP_SLOT + ADDR_FRAME_SLOT:
             case OP_SLOT + ADDR_LOCAL:
             case OP_SLOT + ADDR_LOCAL_SLOT:
-            case OP_SLOT + ADDR_LITERAL: // XXX what's this for?
+            case OP_SLOT + ADDR_LITERAL:
             case OP_SLOT + ADDR_OUTER_SLOT:
-                // [],[] => (OP_SLOT+addrMode)(index) => [slot],[]
                 {
-                    T.fail("XXX unimplemented");
+                    T.fail("XXX unimplemented OP_SLOT");
                     break;
                 }
 
+                // [rValue],[] => (OP_ASSIGN+addrMode)(index) => [],[]
             case OP_ASSIGN + ADDR_FRAME:
             case OP_ASSIGN + ADDR_FRAME_SLOT:
             case OP_ASSIGN + ADDR_LOCAL:
             case OP_ASSIGN + ADDR_LOCAL_SLOT:
-            case OP_ASSIGN + ADDR_LITERAL: // XXX what's this for?
+            case OP_ASSIGN + ADDR_LITERAL:
             case OP_ASSIGN + ADDR_OUTER_SLOT:
-                // [rValue],[] => (OP_ASSIGN+addrMode)(index) => [],[]
                 {
-                    T.fail("XXX unimplemented");
+                    T.fail("XXX unimplemented OP_ASSIGN");
                     break;
                 }
 
-            case OP_BIND + ADDR_FRAME:
-            case OP_BIND + ADDR_FRAME_SLOT:
-            case OP_BIND + ADDR_LOCAL:
-            case OP_BIND + ADDR_LOCAL_SLOT:
-            case OP_BIND + ADDR_LITERAL: // XXX what's this for?
-            case OP_BIND + ADDR_OUTER_SLOT:
                 // [rValue],[] => (OP_BIND+addrMode)(index) => [],[]
+            case OP_BIND + ADDR_FRAME:
                 {
-                    T.fail("XXX unimplemented");
+                    myCtx.initField(readWholeInt(), pop());
+                    break;
+                }
+            case OP_BIND + ADDR_LOCAL:
+                {
+                    myCtx.initLocal(readWholeInt(), pop());
+                    break;
+                }
+            case OP_BIND + ADDR_OUTER_SLOT:
+                {
+                    int index = readWholeInt();
+                    Slot slot = FinalSlotMaker.THE_ONE.makeSlot(pop(), null);
+                    myCtx.initOuter(index, slot);
+                    break;
+                }
+            case OP_BIND + ADDR_LITERAL:
+            case OP_BIND + ADDR_FRAME_SLOT:
+            case OP_BIND + ADDR_LOCAL_SLOT:
+                {
+                    T.fail("XXX unimplemented OP_BIND");
                     break;
                 }
 
+                // [rValue],[] => (OP_BIND_SLOT+addrMode)(index) => [],[]
             case OP_BIND_SLOT + ADDR_FRAME:
             case OP_BIND_SLOT + ADDR_FRAME_SLOT:
             case OP_BIND_SLOT + ADDR_LOCAL:
             case OP_BIND_SLOT + ADDR_LOCAL_SLOT:
-            case OP_BIND_SLOT + ADDR_LITERAL: // XXX what's this for?
+            case OP_BIND_SLOT + ADDR_LITERAL:
             case OP_BIND_SLOT + ADDR_OUTER_SLOT:
-                // [rValue],[] => (OP_BIND_SLOT+addrMode)(index) => [],[]
                 {
-                    T.fail("XXX unimplemented");
+                    T.fail("XXX unimplemented OP_BIND_SLOT");
                     break;
                 }
 
