@@ -1,3 +1,6 @@
+# Copyright 2004 Darius Bacon under the terms of the MIT X license
+# found at http://www.opensource.org/licenses/mit-license.html
+
 # This is about the simplest possible version of packrat parsing: we
 # use combinators directly, there's no error reporting/recovery, and
 # we only check that the input parses without trying to build a parse
