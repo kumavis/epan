@@ -8,13 +8,13 @@
 def makeCave(name, neighbors) :any {
     def contents := [].asSet().diverge()
     def cave {
-	to __printOn(out)               { out.print(name) }
+	to __printOn(out)      { out.print(name) }
 
-	to getName()           :any     { name }
-	to getNeighbors()      :any     { neighbors }
+	to getName()      :any { name }
+	to getNeighbors() :any { neighbors }
 
-	to iterate(func)       :any     { contents.iterate(func) }
-	to remove(thing)                { contents.remove(thing) }
+	to iterate(func)  :any { contents.iterate(func) }
+	to remove(thing)       { contents.remove(thing) }
 	to insert(thing) {
 	    contents.addElement(thing) 
 	    for c in contents { c.welcome(thing) }
@@ -122,6 +122,13 @@ def play([wumpus, startingCave], input, output) {
 	    goodbye("Ha ha ha - you lose!")
 	}
 	
+	def ask(question) :String {
+	    print(`$question `)
+	    def answer := input.readLine()
+	    if (null == answer) { quit() }
+	    answer
+	}
+
 	# The hunter represents the player inside the caves.
 	def hunter extends makeThing(hunter, "Can't happen") {
 	    to meetPit(pit) {
@@ -146,13 +153,6 @@ def play([wumpus, startingCave], input, output) {
 	    }
 	}
 
-	def ask(question) :String {
-	    print(`$question `)
-	    def answer := input.readLine()
-	    if (null == answer) { quit() }
-	    answer
-	}
-
 	# Return an adjacent cave named by the user.
 	def askWhere(prompt) :any {
 	    while (true) {
@@ -169,7 +169,8 @@ def play([wumpus, startingCave], input, output) {
 	def shoot() {
 	    arrow.moveTo(askWhere("Shoot down which tunnel?"))
 	    arrow.moveTo(limbo)
-	    wumpus.move()		# Misses still wake up the wumpus.
+	    # If we reach here, the arrow missed.  Wake up the wumpus.
+	    wumpus.move()
 	}
 	
 	def move() {
