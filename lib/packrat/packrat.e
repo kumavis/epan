@@ -12,8 +12,51 @@
 # tail calls.  Bugger.
 
 
+# A complaints object is a set of error messages, except 'Expected
+# foo' complaints are special: they get collected together into one
+# 'Expected foo, bar, or baz' message.
+
+def makeComplaints(expectedSet, messageSet) :any {
+    def complaints {
+	to getExpectedSet() :any { return expectedSet }
+	to getMessageSet()  :any { return messageSet }
+
+        to isEmpty() :boolean {
+            return [].asSet() == expectedSet && [].asSet() == messageSet
+        }
+
+	to or(complaints) :any {
+            return makeComplaints(expectedSet | complaints.getExpectedSet(),
+                                  messageSet | complaints.getMessageSet())
+        }
+
+	to complain(position, out) :void {
+	    if ([].asSet() == expectedSet && [].asSet() == messageSet) {
+		out.println(`$position: Parse error`)
+	    } else {
+		if (0 < expectedSet.size()) {
+		    out.print(`$position: Expected`)
+		    if (1 < expectedSet.size()) {
+			out.print(" one of")
+		    }
+		    var comma := ""
+		    for e in expectedSet.sort() {
+			out.print(`$comma $e`)
+			comma := ","
+		    }
+		    out.println()
+		}
+		for message in messageSet {
+		    out.println(`$position: $message`)
+		}
+	    }
+	}
+    }
+    return complaints
+}
+
+
 # Parse-error info
-# TODO: Consolidate 'foo expected' messages
 
 def makeParseError(position, complaints) :any {
     def parseError {
@@ -25,9 +68,9 @@ def makeParseError(position, complaints) :any {
         to join(otherError) :any {
             def otherPos := otherError.getPosition()
             def otherPlaints := otherError.getComplaints()
-            if (position < otherPos || [].asSet() == complaints) {
+            if (position < otherPos || complaints.isEmpty()) {
                 return otherError
-            } else if (otherPos < position || [].asSet() == otherPlaints) {
+            } else if (otherPos < position || otherPlaints.isEmpty()) {
                 return parseError
             } else {
                 return makeParseError(position, complaints | otherPlaints)
@@ -40,14 +83,7 @@ def makeParseError(position, complaints) :any {
         # efficiency -- many more parse-error objects are created than
         # printed.)
         to complain(stream, out) :void {
-	    def pos := parseError.showPosition(stream)
-	    if ([].asSet() == complaints) {
-		out.println(`$pos: Parse error`)
-	    } else {
-		for msg in complaints {
-		    out.println(`$pos: $msg`)
-		}
-	    }
+	    complaints.complain(parseError.showPosition(stream), out)
         }
 
         to showPosition(stream) :String {
@@ -67,12 +103,21 @@ def makeParseError(position, complaints) :any {
     return parseError
 }
 
+def peachyKeen := makeComplaints([].asSet(), [].asSet())
+
 def succeedAt(position) :any {
-    return makeParseError(position, [].asSet())
+    return makeParseError(position, peachyKeen)
+                          
 }
 
-def failAt(position, complaint) :any {
-    return makeParseError(position, [complaint].asSet())
+def expectedAt(position, expected) :any {
+    return makeParseError(position, 
+                          makeComplaints([expected].asSet(), [].asSet()))
+}
+
+def failAt(position, message) :any {
+    return makeParseError(position, 
+                          makeComplaints([].asSet(), [message].asSet()))
 }
 
 
@@ -104,7 +149,7 @@ def makeTerminal(c :char) :any {
         if (i < stream.size() && c == stream[i][0]) {
             return [c, i+1, succeedAt(i)]
         } else {
-            return failAt(i, `Expected $c`)
+            return expectedAt(i, c)
         }
     }
     return terminal
