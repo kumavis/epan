@@ -1,34 +1,9 @@
-# Utilities
-
-# Return n promises and their corresponding resolvers.
-def promiseALot(n :(int >= 0)) :any[] {
-    def resolvers := [].diverge()
-    def refs := [].diverge()
-    for i in 0..!n { 
-	def [ref, resolver] := Ref.promise()
-	refs.push(ref)
-	resolvers.push(resolver)
-    }
-    [refs.snapshot(), resolvers.snapshot()]
-}
-
-# FIXME: needs a more E-ly name
-def map(f, list :any[]) :any[] {
-    def results := [].diverge()
-    for element in list { results.push(f(element)) }
-    results.snapshot()
-}
-
-def pickRandom(prng, n :int) :int {
-    (prng.nextDouble() * n).truncate()
-}
-
-def pickRandomElement(prng, list :any[]) :any {
-    list[pickRandom(prng, list.size())]
-}
+# A simplified version of Gregory Yob's `Hunt The Wumpus',
+# intended as an example to convert into a distributed version.
+# (Then we'll add back the extra stuff like super-bats.)
 
 
-# Caves
+# Caves have neighboring caves and contain things.
 
 def makeCave(name, neighbors) :any {
     def contents := [].asSet().diverge()
@@ -38,71 +13,69 @@ def makeCave(name, neighbors) :any {
 	to getName()           :any     { name }
 	to getNeighbors()      :any     { neighbors }
 
-	to getContents()       :any     { contents.snapshot() }
-	to insert(thing)                { contents.addElement(thing) }
+	to iterate(func)       :any     { contents.iterate(func) }
 	to remove(thing)                { contents.remove(thing) }
+	to insert(thing) {
+	    contents.addElement(thing) 
+	    for c in contents { c.welcome(thing) }
+            # Notice that thing welcomes itself, but that happens to be OK.
+	    # FIXME: what if the situation changes inside the loop?
+            # We should probably use eventual sends here.
+	}
 
-	to getHunter()         :any {
-	    for thing in contents {
-		if (thing.isHunter()) { return thing }
+	# Return the warnings of all things in adjacent caves, sans
+        # duplicates and in a canonical order so as not to reveal
+        # which warning came from which cave.
+	to beware() :any {
+	    def warnings := [].asSet().diverge()
+	    for neighbor in neighbors {
+		for thing in neighbor {
+		    warnings.addElement(thing.getWarning())
+		}
 	    }
-	    return null
+	    warnings.sort()
 	}
     }
 }
 
+# The `nowhere' cave.
+def limbo extends makeCave("limbo", []) {
+    to insert(thing) { }
+}
 
-# Things (objects that reside in caves)
 
-def limbo := makeCave("limbo", [])
+# Things are objects that reside in caves.  They can react when another
+# thing arrives in their cave.
 
 def makeThing(self, warning :String) :any {
     var here := limbo
     def thing {
 	to getWarning() :String { warning }
-	to getLocation() :any { here }
+	to getWhere()   :any    { here }
 	to moveTo(cave) {
 	    here.remove(self)
 	    here := cave 
 	    cave.insert(self)
 	}
-	to isHunter() :boolean { false }
-    }
-}
-
-def makeWumpus(prng) :any {
-    def wumpus extends makeThing(wumpus, "I smell a wumpus!") {
-	to welcomeHunter(hunter) {
-	    hunter.notify("... Oops! Bumped a wumpus!")
-	    wumpus.move()
-	}
-	to move() {
-	    def here := wumpus.getLocation()
-	    def candidates := [here] + here.getNeighbors()
-	    wumpus.moveTo(pickRandomElement(prng, candidates))
- 	    def hunter := wumpus.getLocation().getHunter()
- 	    if (null != hunter) {
- 		hunter.notify("Tsk tsk tsk - wumpus got you!")
- 		hunter.die()
- 	    }
-	}
+	to welcome(_) { }
+	to meetPit(_) { }
+	to meetWumpus(_) { }
     }
 }
 
 def makePit() :any {
     def pit extends makeThing(pit, "I feel a draft") {
-	to welcomeHunter(hunter) {
-	    hunter.notify("YYYYIIIIEEEE . . . Fell in pit")
-	    hunter.die()
-	}
+	to welcome(thing) { thing.meetPit(pit) }
     }
 }
 
-def makeBat() :any {
-    def bat extends makeThing(bat, "Bats nearby!") {
-	to welcomeHunter(hunter) {
-	    hunter.notify("ZAP--super bat snatch! Elsewhereville for you!")
-	    hunter.teleport()
+def makeWumpus(rng) :any {
+    def wumpus extends makeThing(wumpus, "I smell a wumpus!") {
+	to welcome(thing) { thing.meetWumpus(wumpus) }
+	to move() {
+	    def here := wumpus.getWhere()
+	    def candidates := [here] + here.getNeighbors()
+	    wumpus.moveTo(rng.pickElement(candidates))
 	}
     }
 }
@@ -110,16 +83,7 @@ def makeBat() :any {
 
 # The world model
 
-def makeWorld(prng, startingCave, caves) :any {
-    def world {
-	to getStartingCave() :any { startingCave }
-	to teleport(thing) { 
-	    thing.moveTo(pickRandomElement(prng, caves)) 
-	}
-    }
-}
-
-def makeTrivialWorld(prng) :any {
+def makeTrivialWorld(rng) :any {
     def A
     def B
     def C
@@ -129,138 +93,91 @@ def makeTrivialWorld(prng) :any {
     bind C := makeCave("C", [D, A, B])
     bind D := makeCave("D", [A, B, C])
 
-    makeBat().moveTo(B)
-    makeWumpus(prng).moveTo(C)
     makePit().moveTo(D)
 
-    makeWorld(prng, A, [A, B, C, D])
-}
+    def wumpus := makeWumpus(rng)
+    wumpus.moveTo(C)
 
-def makeDodecahedron(prng) :any {
-    def adjacencies := 
-      [[ 2,  5,  8],
-       [ 1,  3, 10],
-       [ 2,  4, 12],
-       [ 3,  5, 14],
-       [ 1,  4,  6],
-       [ 5,  7, 15],
-       [ 6,  8, 17],
-       [ 1,  7,  9],
-       [ 8, 10, 18],
-       [ 2,  9, 11],
-       [10, 12, 19],
-       [ 3, 11, 13],
-       [12, 14, 20],
-       [ 4, 13, 15],
-       [ 6, 14, 16],
-       [15, 17, 20],
-       [ 7, 16, 18],
-       [ 9, 17, 19],
-       [11, 18, 20],
-       [13, 16, 19]]
-
-    def n := adjacencies.size()
-    def [caves, resolvers] := promiseALot(n)
-    for i in 0..!n {
-	def name(i) :any { "" + (i+1) }
-	def cave(j) :any { caves[j-1] }
-	resolvers[i].resolve(makeCave(name(i), map(cave, adjacencies[i])))
-    }
-
-    def world := makeWorld(prng, caves[0], caves)
-
-    world.teleport(makeBat()); world.teleport(makeBat())
-    world.teleport(makePit()); world.teleport(makePit())
-    world.teleport(makeWumpus(prng))
-
-    world
+    [wumpus, A]
 }
 
 
 # The tty-based UI
 
-def play(world, input, output) {
-    escape quit {
+def play([wumpus, startingCave], input, output) {
 
-	def print(x)   { output.print(x) }
-	def println(x) { output.println(x) }
+    def print(x)   { output.print(x) }
+    def println(x) { output.println(x) }
+
+    escape quit {
 
 	def goodbye(message) {
 	    println("")
 	    println(message)
 	    quit()
 	}
-	def win() {
-	    goodbye("Hee hee hee - the wumpus'll get you next time!!")
-	}
-	def lose() {
+	def die(reason) {
+	    println(reason)
 	    goodbye("Ha ha ha - you lose!")
 	}
 	
+	# The hunter represents the player inside the caves.
+	def hunter extends makeThing(hunter, "Can't happen") {
+	    to meetPit(pit) {
+		die("YYYYIIIIEEEE . . . Fell in pit")
+	    }
+	    to meetWumpus(wumpus) {
+		println("... Oops! Bumped a wumpus!")
+		wumpus.move()
+	    }
+	    to welcome(thing) {
+		if (wumpus == thing) {
+		    die("Tsk tsk tsk - wumpus got you!")
+		}
+	    }
+	}
+	hunter.moveTo(startingCave)
+
+	def arrow extends makeThing(arrow, "Can't happen") {
+	    to meetWumpus(wumpus) {
+		println("AHA! You got the wumpus!") 
+		goodbye("Hee hee hee - the wumpus'll get you next time!!")
+	    }
+	}
+
 	def ask(question) :String {
 	    print(`$question `)
 	    def answer := input.readLine()
 	    if (null == answer) { quit() }
 	    answer
 	}
-	
-	def player extends makeThing(player, "You should never see this") {
-	    to isHunter() :boolean     { true }
-	    to welcomeHunter(_)        { }
-	    to notify(message :String) { println(message) }
-	    to die()                   { lose() }
-	    to teleport() {
-		world.teleport(player)
-		# FIXME: die if dropped in a pit, etc.
-		# best if we put that code in player.moveTo/1
+
+	# Return an adjacent cave named by the user.
+	def askWhere(prompt) :any {
+	    while (true) {
+		def name := ask(prompt)
+		for n in hunter.getWhere().getNeighbors() {
+		    if (name == n.getName()) {
+			return n 
+		    }
+		}
+		print("Not possible - ")
 	    }
 	}
-	player.moveTo(world.getStartingCave())
-	# FIXME: what if the wumpus/etc is there already?
 
 	def shoot() {
-	    println("shoot")
+	    arrow.moveTo(askWhere("Shoot down which tunnel?"))
+	    arrow.moveTo(limbo)
+	    wumpus.move()		# Misses still wake up the wumpus.
 	}
 	
-	def findNeighbor(name) :any {
-	    for n in player.getLocation().getNeighbors() {
-		if (n.getName() == name) { return n }
-	    }
-	    throw("No such neighbor")
-	}
-	def askWhere() :any {
-	    while (true) {
-		try {
-		    return findNeighbor(ask("Where to?"))
-		} catch problem { # `No such neighbor` {
-#		    println(problem)
-#		    if ("No such neighbor" != problem) { throw(problem) }
-		    print("Not possible - ")
-		}
-	    }
-	}
-	def moveTo(cave) {
-	    player.moveTo(cave)
-	    for h in cave.getContents() {# FIXME: must determine an order
-		h.welcomeHunter(player)  # FIXME: what if we move
-	    }
-	}
 	def move() {
-	    moveTo(askWhere())
+	    hunter.moveTo(askWhere("Where to?"))
 	}
 
-	def getWarnings(cave) :any {
-	    def warnings := [].asSet().diverge()
-	    for n in cave.getNeighbors() {
-		for c in n.getContents() {
-		    warnings.addElement(c.getWarning())
-		}
-	    }
-	    warnings.sort()		# FIXME: reverse order
-	}
 	def describe() {
-	    def here := player.getLocation()
-	    for warning in getWarnings(here) { println(warning) }
+	    def here := hunter.getWhere()
+	    for warning in here.beware() { println(warning) }
 	    println(`You are in room $here`)
 	    print("Tunnels lead to")
 	    for n in here.getNeighbors() { print(` $n`) }
@@ -270,68 +187,18 @@ def play(world, input, output) {
 	def playTurn() {
 	    describe()
 	    while (true) {
-		def command := ask("Shoot, Move, or Quit (S-M-Q)?")
-		if (0 < command.size()) {
-		    switch (command.toUpperCase()[0]) {
-			match =='S' { return shoot() }
-			match =='M' { return move() }
-			match =='Q' { quit() }
-			match _     { }
-		    }
+		switch (ask("Shoot, Move, or Quit (S-M-Q)?")) {
+		    match `S` { return shoot() }
+		    match `M` { return move() }
+		    match `Q` { quit() }
+		    match _   { }
 		}
 	    }
 	}
-
 	while (true) { playTurn() }
     }
 }
 
-def printInstructions(out) {
-    out.println(
-"Welcome to 'hunt the wumpus'
-  The wumpus lives in a cave of 20 rooms. Each room
-has 3 tunnels leading to other rooms. (Look at a
-dodecahedron to see how this works-if you don't know
-what a dodecahedron is, ask someone)
-
-     Hazards:
- Bottomless pits - two rooms have bottomless pits in them
-     If you go there, you fall into the pit (& lose!)
- Super bats - two other rooms have super bats. If you
-     go there, a bat grabs you and takes you to some other
-     room at random. (which may be troublesome)
- Wumpus:
- The wumpus is not bothered by hazards (he has sucker
- feet and is too big for a bat to lift). Usually
- he is asleep. Two things wake him up: you shooting an
-arrow or you entering his room.
-     If the wumpus wakes he moves (P=.75) one room
- or stays still (P=.25). After that, if he is where you
- are, he eats you up and you lose!
-
-     You:
- Each turn you may move or shoot a crooked arrow
-   Moving: you can move one room (thru one tunnel)
-   Arrows: you have 5 arrows. You lose when you run out
-   each arrow can go from 1 to 5 rooms. You aim by telling
-   the computer the room#s you want the arrow to go to.
-   If the arrow can't go that way (if no tunnel) it moves
-   at random to the next room.
-     If the arrow hits the wumpus, you win.
-     If the arrow hits you, you lose.
-
-    Warnings:
-     When you are one room away from a wumpus or hazard,
-     the computer says:
- Wumpus:  'I smell a wumpus'
- Bat   :  'Bats nearby'
- Pit   :  'I feel a draft'
-")
-}
-
-# prng is a pseudo-random number generator like java.util.Random
-def wumpus(input, output, prng) {
-    printInstructions(output)
-#    play(makeTrivialWorld(prng), input, output)
-    play(makeDodecahedron(prng), input, output)
+def huntTheWumpus(input, output, rng) {
+    play(makeTrivialWorld(rng), input, output)
 }

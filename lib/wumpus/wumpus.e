@@ -1,6 +1,13 @@
-def show(x) :any { x.__getAllegedType().show() }
-
 def stdin := <file:/dev/stdin>.textReader()
-def prng := <unsafe:java.util.Random>()
 
-<import:wumpus/wumpus>(stdin, stdout, prng)
+def random := <unsafe:java.util.Random>()
+def rng {
+    to pickInt(n :int) :int {
+	(random.nextDouble() * n).truncate()
+    }
+    to pickElement(list :any[]) :any {
+	list[rng.pickInt(list.size())]
+    }
+}
+
+<import:wumpus/wumpus>(stdin, stdout, rng)
