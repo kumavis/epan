@@ -277,8 +277,11 @@ e_make_problem (const char *complaint, e_Ref irritant)
 }
 
 
+/* An array of refs is not itself an E object; we use it to implement
+   collections. */
+
 e_Ref *
-e_make_vector (int size)
+e_make_array (int size)
 {
   e_Ref *result = e_malloc (size * sizeof result[0]);
   int i;
@@ -288,13 +291,13 @@ e_make_vector (int size)
 }
 
 static e_Ref *
-vector_grow (e_Ref *vector, int size, int new_size)
+array_grow (e_Ref *array, int size, int new_size)
 {
   /* TODO: define and use e_realloc */
   e_Ref *result = e_malloc (new_size * sizeof result[0]);
   int i;
   for (i = 0; i < size; ++i)
-    result[i] = vector[i];
+    result[i] = array[i];
   for (; i < new_size; ++i)
     result[i] = e_null;
   return result;
@@ -305,10 +308,30 @@ e_Script e_flexmap_script;
 
 typedef struct Flexmap_data Flexmap_data;
 struct Flexmap_data {
-  int size;
-  int occupancy;
+  int size;			/* count of associations elements can hold */
+  int occupancy;		/* count of associations stored */
   e_Ref *elements;
+  /* Represents a mutable map 
+     [elements[0] => elements[1], elements[2] => elements[3], ..., 
+      elements[2*(occupancy-1)] => elements[2*(occupancy-1)+1]]
+     No two of the keys listed above are the same.  
+     Any remaining members of the elements array are null.
+     (Obviously this representation won't scale up to serious use.)
+   */
 };
+
+/* Return a pointer to the array element holding the value that 'key'
+   maps to, if any; otherwise NULL. */
+static e_Ref *
+flexmap_find (e_Ref self, e_Ref key)
+{
+  Flexmap_data *data = (Flexmap_data *)self.data.other;
+  int i;
+  for (i = 0; i < data->occupancy; ++i)
+    if (e_same (key, data->elements[2 * i]))
+      return &data->elements[2 * i + 1];
+  return NULL;
+}
 
 static e_Ref 
 flexmap_print_on (e_Ref self, e_Ref *args) 
@@ -323,23 +346,17 @@ flexmap_get_2 (e_Ref self, e_Ref *args)
 {
   e_Ref key = args[0];
   e_Ref other = args[1];
-  Flexmap_data *data = (Flexmap_data *)self.data.other;
-  int i;
-  for (i = 0; i < data->occupancy; ++i)
-    if (e_same (key, data->elements[2 * i]))
-      return data->elements[2 * i + 1];
-  return other;
+  e_Ref *pvalue = flexmap_find (self, key);
+  return NULL != pvalue ? *pvalue : other;
 }
 
 static e_Ref 
 flexmap_get_1 (e_Ref self, e_Ref *args) 
 {
   e_Ref key = args[0];
-  Flexmap_data *data = (Flexmap_data *)self.data.other;
-  int i;			/* FIXME: code duplication */
-  for (i = 0; i < data->occupancy; ++i)
-    if (e_same (key, data->elements[2 * i]))
-      return data->elements[2 * i + 1];
+  e_Ref *pvalue = flexmap_find (self, key);
+  if (NULL != pvalue)
+    return *pvalue;
   e_raise ("Key not in FlexMap", key);
   return e_null;
 }
@@ -348,23 +365,27 @@ static void
 flexmap_grow (e_Ref flexmap, int new_size)
 {
   Flexmap_data *data = (Flexmap_data *)flexmap.data.other;
-  data->elements = vector_grow (data->elements, data->size, 2 * new_size);
+  data->elements = array_grow (data->elements, data->size, 2 * new_size);
 }
 
 static e_Ref 
 flexmap_put (e_Ref self, e_Ref *args) 
 {
-  /* FIXME: check if it's already there */
   e_Ref key = args[0];
   e_Ref value = args[1];
-  Flexmap_data *data = (Flexmap_data *)self.data.other;
-  if (data->occupancy == data->size)
-    flexmap_grow (self, 2 * data->size);
+  e_Ref *pvalue = flexmap_find (self, key);
+  if (NULL != pvalue)
+    *pvalue = value;
+  else 
+    {
+      Flexmap_data *data = (Flexmap_data *)self.data.other;
+      if (data->occupancy == data->size)
+	flexmap_grow (self, 2 * data->size);
 
-  data->elements[2 * data->occupancy] = key;
-  data->elements[2 * data->occupancy + 1] = value;
-  data->occupancy++;
-
+      data->elements[2 * data->occupancy] = key;
+      data->elements[2 * data->occupancy + 1] = value;
+      data->occupancy++;
+    }
   return e_null;
 }
 
@@ -375,7 +396,7 @@ e_make_flexmap (int initial_size)
   Flexmap_data *data = e_malloc (sizeof *data);
   data->size = initial_size;
   data->occupancy = 0;
-  data->elements = e_make_vector (2 * initial_size);
+  data->elements = e_make_array (2 * initial_size);
   result.script = &e_flexmap_script;
   result.data.other = data;
   return result;

@@ -75,7 +75,7 @@ struct e_Script {
    Interned: uniquified by e_intern(), and so may be compared with ==.
 
    For our purposes at the moment we don't care about the string
-   encoding -- we just treat it as a byte vector.  But we'll want to
+   encoding -- we just treat it as a byte array.  But we'll want to
    nail it down later to use UTF8 or something. 
 
    Note that we can't represent a verb with a null character inside it
@@ -261,7 +261,7 @@ e_def_type_predicate (is_flexmap, e_flexmap_script)
 
 
 /* TODO: ??? */
-e_Ref *e_make_vector (int size);
+e_Ref *e_make_array (int size);
 
 
 /* Printing */

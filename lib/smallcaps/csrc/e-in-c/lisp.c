@@ -492,10 +492,10 @@ make_closure (e_Ref env, e_Ref params, e_Ref body)
 
 
 static int
-list_to_vector (e_Ref **result, e_Ref list)
+list_to_array (e_Ref **result, e_Ref list)
 {
   int n = list_length (list);
-  *result = e_make_vector (n);
+  *result = e_make_array (n);
   {
     int i = 0;
     e_Ref rest = list;
@@ -509,7 +509,7 @@ static e_Ref
 apply (e_Ref object, e_Ref verb, e_Ref arg_list)
 {
   e_Ref *args;
-  int arity = list_to_vector (&args, arg_list);
+  int arity = list_to_array (&args, arg_list);
   e_Selector selector;
   e_make_selector (&selector, symbol_name (verb), arity);
   return e_call (object, &selector, args);
