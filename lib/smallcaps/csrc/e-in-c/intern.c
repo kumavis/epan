@@ -48,7 +48,7 @@ hash (const char *key)
 }
 
 void
-e_set_up_interner (void)
+e__set_up_interner (void)
 {
   int i;
   for (i = 0; i < num_buckets; ++i)

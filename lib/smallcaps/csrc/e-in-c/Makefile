@@ -12,7 +12,7 @@ test.exe: $(ofiles) test.o
 	$(CC) -o test $(ofiles) test.o -lgc
 
 invoke.o: invoke.c elib.h
-prim.o: prim.c elib.h
+prim.o: prim.c elib.h elib_private.h
 intern.o: intern.c elib.h
 test.o: test.c elib.h
 lisp.o: lisp.c elib.h

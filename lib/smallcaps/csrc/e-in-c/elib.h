@@ -9,6 +9,20 @@
 #include <stdio.h>
 #include <setjmp.h>
 
+
+/* Initialize the E system.  Must be called before any other e_foo()
+   functions. */
+void e_set_up (void);
+
+/* Allocate space on the GC'd heap. */
+void *e_malloc (size_t size);
+
+/* Allocate space on the GC'd heap for an object that will have no
+   pointers (useful for efficiency -- this tells the GC it won't have
+   to trace it). */
+void *e_malloc_atomic (size_t size);
+
+
 /* The `inline' keyword varies across compilers. */
 #if defined(__GNUC__)
 # define INLINE __inline__
@@ -19,6 +33,7 @@
 #else
 # define INLINE
 #endif
+
 
 typedef union e_Data e_Data;
 typedef struct e_Method e_Method;
@@ -290,30 +305,11 @@ e_print_on (e_Ref ref, e_Ref out)
 
 
 /* Interning uniquifies C strings. */
-
-/* We must call e_set_up_interner() before any e_intern() calls. */
-void e_set_up_interner (void);
-
 /* Return the string's unique representative.  'string' must be
    immutable and of indefinite extent, because it might end up as the
    representative.  Thus you must treat the return value the same
    way. */
 const char *e_intern (const char *string);
-
-
-/* Allocate space on the GC'd heap. */
-void *e_malloc (size_t size);
-
-/* Allocate space on the GC'd heap for an object that will have no
-   pointers (useful for efficiency -- this tells the GC it won't have
-   to trace it). */
-void *e_malloc_atomic (size_t size);
-
-/* Initialize the E system.  Must be called before any other e_foo()
-   functions (except you may call the interner functions first, if you
-   wish -- actually no you can't, because they might throw an
-   exception.  TODO: so just privatize e_set_up_interner.). */
-void e_set_up (void);
 
 
 /* TODO: this is way oversimplified */
@@ -325,17 +321,20 @@ e_same (e_Ref ref1, e_Ref ref2)
 }
 
 
-/* Exception handling macros
+/* Exception handling.
    Usage:
       e_Ctx frame;
       e_TRY(&frame) {
           stuff_to_try();
           e_POP_TRY(&frame);
-      } e_EXCEPT(&frame) {
+      } e_CATCH(&frame) {
           somehow_handle(e_thrown_problem);
       }
-   If the somehow_handle() code itself throws anything, you need
-   to put the e_POP_TRY() first before it has a chance to do that.
+   Note that the C standard requires you to declare local variables
+   volatile if they're live across the TRY/CATCH boundary and you 
+   want this guaranteed to actually work.  FIXME: I haven't been
+   anal enough about that.
+   TODO: make it easier to do try/finally as well.
 */
 typedef struct e_Ctx e_Ctx;
 
@@ -353,7 +352,7 @@ extern e_Ref e_thrown_problem;
       e_ctx = &frame; \
       if (0 == setjmp (frame.state))
 
-#define e_EXCEPT(frame) \
+#define e_CATCH(frame) \
       else
 
 #define e_POP_TRY(frame) \

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "elib.h"
+#include "elib_private.h"
 
 
 e_Selector e_do_print;
@@ -441,6 +442,6 @@ void
 e_set_up (void)
 {
   e_ctx = NULL;
-  e_set_up_interner ();
+  e__set_up_interner ();
   set_up_prims ();
 }

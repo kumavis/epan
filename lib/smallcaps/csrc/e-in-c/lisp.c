@@ -662,7 +662,7 @@ repl (e_Ref in, e_Ref out, e_Ref err)
 	    value = eval (expr, globals);
 	    e_POP_TRY (frame);
 	  }
-	e_EXCEPT (frame)
+	e_CATCH (frame)
 	  {
 	    e_println (err, e_thrown_problem);
 	    continue;

@@ -19,7 +19,7 @@ main (int argc, char **argv)
 	e_print (e_stdout, e_make_cstring ("Hello, world!\n"));
 	e_POP_TRY (frame);
       }
-    e_EXCEPT (frame)
+    e_CATCH (frame)
       e_println (e_stderr, e_thrown_problem);
   }
   {
@@ -28,7 +28,7 @@ main (int argc, char **argv)
 	e_call_1 (e_stdout, &do_wrong, e_make_cstring ("Hello, world!\n"));
 	e_POP_TRY (frame);
       }
-    e_EXCEPT (frame)
+    e_CATCH (frame)
       e_println (e_stderr, e_thrown_problem);
   }
   {
@@ -38,7 +38,7 @@ main (int argc, char **argv)
 		   e_call_1 (e_make_fixnum (2), &do_add, e_make_fixnum (3)));
 	e_POP_TRY (frame);
       }
-    e_EXCEPT (frame)
+    e_CATCH (frame)
       e_println (e_stderr, e_thrown_problem);
   }
   {
@@ -50,7 +50,7 @@ main (int argc, char **argv)
 			     e_make_fixnum (2000000000)));
 	e_POP_TRY (frame);
       }
-    e_EXCEPT (frame)
+    e_CATCH (frame)
       e_println (e_stderr, e_thrown_problem);
   }
 
