@@ -1,13 +1,10 @@
 # Copyright 2004 Darius Bacon under the terms of the MIT X license
 # found at http://www.opensource.org/licenses/mit-license.html
 
-# A really basic version of packrat parsing: we use combinators
+# A basic implementation of packrat parsing: we use combinators
 # directly instead of parsing a grammar sublanguage, there's no error
 # reporting/recovery, and it's slow.  OTOH we do memoize it so parsing
 # is always O(n).
-
-# We also leave out the "lookahead" and "not" combinators -- they
-# follow the same pattern, we just don't need them for this example.
 
 # See http://www.pdos.lcs.mit.edu/~baford/packrat/thesis/
 # for the theory.
@@ -74,6 +71,29 @@ def makeNonterminal(name, pe) :any {
         }
     }
     return nonterminal
+}
+
+# Match what PE matches and return the same result, but without
+# advancing the input stream.
+# TESTME
+def makeLookahead(pe) :any {
+    def lookahead(stream) :any {
+        if (pe(stream) =~ [result1, stream1]) {
+            return [result1, stream]
+        } else {
+            return null
+        }
+    }
+    return lookahead
+}
+
+# Succeed when PE fails, and vice-versa.
+# TESTME
+def makeNot(pe) :any {
+    def not(stream) :any {
+        return if (null != pe(stream)) { null } else { [null, stream] }
+    }
+    return not
 }
 
 
