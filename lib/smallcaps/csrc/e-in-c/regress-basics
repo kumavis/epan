@@ -1,0 +1,19 @@
+>(2 add 3)
+5
+>42
+42
+>((2 add 3) subtract (4 multiply 5))
+-15
+>((lambda (x) (x multiply 2)) run 3)
+6
+>(0 isZero)
+true
+>(1 isZero)
+false
+>('x isZero)
+<problem Unknown method: isZero/0>
+>null
+null
+>('hello size)
+5
+>

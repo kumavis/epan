@@ -717,6 +717,6 @@ main (int argc, char **argv)
 	e_throw_cstring ("Unknown command-line argument");
     }
   set_up ();
-  read_eval_print_loop (stdin, e_stdout, e_stderr);
+  read_eval_print_loop (stdin, e_stdout, e_stdout);
   return 0;
 }

@@ -22,3 +22,4 @@ clean:
 
 regress:
 	./check-test.sh test-result ./test 
+	./check-test.sh regress-basics ./lisp --replay <regress-basics
