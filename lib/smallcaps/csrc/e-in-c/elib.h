@@ -197,6 +197,12 @@ extern e_Ref e_true, e_false;
 
 e_def_type_predicate (e_is_boolean, e__boolean_script)
 
+static INLINE e_Ref
+e_make_boolean (int flag)
+{
+  return flag ? e_true : e_false;
+}
+
 
 /* Files */
 

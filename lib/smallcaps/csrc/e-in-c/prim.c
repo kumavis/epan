@@ -191,35 +191,35 @@ static e_Ref
 fixnum_is_zero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
-  return 0 == a ? e_true : e_false;
+  return e_make_boolean (0 == a);
 }
 
 static e_Ref 
 fixnum_below_zero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
-  return a < 0 ? e_true : e_false;
+  return e_make_boolean (a < 0);
 }
 
 static e_Ref 
 fixnum_above_zero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
-  return a > 0 ? e_true : e_false;
+  return e_make_boolean (a > 0);
 }
 
 static e_Ref 
 fixnum_at_most_zero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
-  return a <= 0 ? e_true : e_false;
+  return e_make_boolean (a <= 0);
 }
 
 static e_Ref 
 fixnum_at_least_zero (e_Ref self, e_Ref *args) 
 {
   int a = self.data.fixnum;
-  return a >= 0 ? e_true : e_false;
+  return e_make_boolean (a >= 0);
 }
 
 static e_Ref 
