@@ -177,6 +177,8 @@ e_call_2 (e_Ref receiver, e_Selector *selector, e_Ref arg1, e_Ref arg2)
     return &(script_name) == ref.script; \
   }
 
+/* TODO: similar macro for constructors */
+
 
 /* The null object */
 

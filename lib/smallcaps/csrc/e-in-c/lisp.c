@@ -9,12 +9,10 @@
 
 #include "elib.h"
 
-static e_Selector do_read_line;
-static e_Selector do_read_char;
-static e_Selector do_peek_char;
+static int replay_mode = 0;
+
 static e_Selector do_get;
 static e_Selector do_put;
-
 
 static e_Ref
 primitive_print_on (e_Ref self, e_Ref *args)
@@ -56,93 +54,64 @@ makeFlexMap_run (e_Ref self, e_Ref *args)
 }
 
 
-static e_Ref e_stdin;
-
-static e_Script reader_script;
-
-static INLINE e_Ref
-e_make_reader (FILE *fp)
+static void
+sync_to_prompt (void)
 {
-  e_Ref ref;
-  ref.script = &reader_script;
-  ref.data.file_ptr = fp;
-  return ref;
-}
-
-static e_Ref
-reader_print_on (e_Ref self, e_Ref *args)
-{
-  e_print (args[0], e_make_cstring ("<reader>"));
-  return e_null;
-}
-
-static e_Ref
-reader_read_char (e_Ref self, e_Ref *args)
-{
-  int chr = getc (self.data.file_ptr);
-  if (EOF != chr)
-    return e_make_char (chr);
-  if (ferror (self.data.file_ptr))
-    e_throw_errno ();
-  return e_null;
-}
-
-static e_Ref
-reader_peek_char (e_Ref self, e_Ref *args)
-{
-  FILE *fp = self.data.file_ptr;
-  int chr = getc (fp);
-  if (EOF != chr)
+  for (;;)
     {
-      ungetc (chr, fp);
-      return e_make_char (chr);
+      int c = fgetc (stdin);
+      if (EOF == c) return;
+      if ('>' == c)
+	break;
+      do {
+	c = fgetc (stdin);
+	if (EOF == c) return;
+      } while ('\n' != c);
     }
-  if (ferror (self.data.file_ptr))
-    e_throw_errno ();
-  return e_null;
 }
 
-static e_Ref
-reader_read_line (e_Ref self, e_Ref *args)
+static int prompt = 1;
+static int peeked = 0;
+
+static int
+read_char (FILE *in)
 {
-  char line[1024];
-  if (NULL != fgets (line, sizeof line, self.data.file_ptr))
-    return e_make_cstring (e_string_copy (line));
-  if (ferror (self.data.file_ptr))
-    e_throw_errno ();
-  return e_null;
+  if (prompt && stdin == in && !peeked)
+    {
+      fputc ('>', stdout);
+      fflush (stdout);
+      prompt = 0;
+      if (replay_mode)
+	sync_to_prompt ();
+    }
+  {
+    int c = fgetc (in);
+    if (EOF == c && ferror (in))
+      e_throw_errno ();
+    if (stdin == in)
+      {
+	if (peeked)
+	  peeked = 0;
+	else
+	  {
+	    if ('\n' == c)
+	      prompt = 1;
+	    if (EOF != c && replay_mode && '\r' != c)
+	      fputc (c, stdout);
+	  }
+      }
+    return c;
+  }
 }
 
-static e_Method reader_methods[] = {
-  { "readChar/0", reader_read_char },
-  { "peekChar/0", reader_peek_char },
-  { "readLine/0", reader_read_line },
-  { "__printOn/1", reader_print_on },
-  {NULL}
-};
-
-
-/* TODO: make this parallel e_get_fixnum() */
-static INLINE int
-char_value (e_Ref chr)
+static int
+peek_char (FILE *in)
 {
-  if (e_is_null (chr))
-    return EOF;
-  if (! e_is_char (chr))
-    e_throw_pair ("Not a character", chr);
-  return chr.data.chr;
-}
-
-static INLINE int
-read_char (e_Ref in)
-{
-  return char_value (e_call_0 (in, &do_read_char));
-}
-
-static INLINE int
-peek_char (e_Ref in)
-{
-  return char_value (e_call_0 (in, &do_peek_char));
+  int c = read_char (in);
+  ungetc (c, in);
+  if (stdin == in)
+    peeked = 1;
+  return c;
 }
 
 
@@ -287,7 +256,20 @@ static e_Ref makeList = { &makeList_script };
 
 
 static void
-skip_blanks (e_Ref in)
+flush_line (FILE *in)
+{
+  for (;;)
+    {
+      int c = peek_char (in);
+      if (isspace (c))
+	read_char (in);
+      if ('\n' == c)
+	break;
+    }
+}
+
+static void
+skip_blanks (FILE *in)
 {
  recurse:
   while (isspace (peek_char (in)))
@@ -302,12 +284,12 @@ skip_blanks (e_Ref in)
     }
 }
 
-static e_Ref read (e_Ref in);
+static e_Ref read (FILE *in);
 
 static int
 is_symbol_terminator (int c)
 {
-  return EOF == c || NULL != strchr ("();\" \t\n", c);
+  return EOF == c || NULL != strchr ("();\" \t\r\n", c);
 }
 
 static e_Ref
@@ -330,7 +312,7 @@ symbol_name (e_Ref ref)
 
 /* Read a symbol or number. */
 static e_Ref
-read_atom (e_Ref in, int c)
+read_atom (FILE *in, int c)
 {
   char token[100];
   char *scan = token;
@@ -342,6 +324,7 @@ read_atom (e_Ref in, int c)
       *scan++ = (char) read_char (in);
     }
   *scan = '\0';
+  /*FIXME  printf ("[%d %d %d]\n", token[0], token[1], token[2]); */
   {	/* try to convert it to a number */
     char *end;
     int number = (errno = 0, strtol (token, &end, 10));
@@ -361,7 +344,7 @@ read_atom (e_Ref in, int c)
   list ::= '(' expr* ')'
 */
 static e_Ref 
-rest_of_list (e_Ref in)
+rest_of_list (FILE *in)
 {
   e_Ref head = read (in);
   skip_blanks (in);
@@ -379,7 +362,7 @@ rest_of_list (e_Ref in)
 }
 
 static e_Ref 
-read_list (e_Ref in, int c)
+read_list (FILE *in, int c)
 {
   skip_blanks (in);
   c = peek_char (in);
@@ -400,7 +383,7 @@ static e_Ref keyword_begin;
 static e_Ref keyword_if;
 
 static e_Ref 
-read (e_Ref in)
+read (FILE *in)
 {
   int c;
   skip_blanks (in);
@@ -603,7 +586,7 @@ eval (e_Ref expr, e_Ref env)
 
 
 static e_Ref
-load (e_Ref in, e_Ref env)
+load (FILE *in, e_Ref env)
 {
   e_Ref value = e_null;
   for (;;) 
@@ -630,8 +613,7 @@ import (const char *filename)
       int escaping = 0;
       e_TRY (frame)
 	{
-	  e_Ref in = e_make_reader (fp);
-	  result = load (in, safe_env);
+	  result = load (fp, safe_env);
 	  e_POP_TRY (frame);
 	}
       e_CATCH (frame)
@@ -657,13 +639,14 @@ import_run (e_Ref self, e_Ref *args)
 static e_Ref globals;
 
 static void
-repl (e_Ref in, e_Ref out, e_Ref err)
+read_eval_print_loop (FILE *in, e_Ref out, e_Ref err)
 {
   for (;;) 
     {
       e_Ref expr = read (in);
       if (e_is_null (expr))
 	break;
+      flush_line (in);
       {
 	e_Ref value;
 	e_TRY (frame)
@@ -691,18 +674,13 @@ static void
 set_up (void)
 {
   e_make_script (&makeList_script, makeList_exec, makeList_methods);
-  e_make_script (&reader_script, NULL, reader_methods);
   e_make_script (&nil_script, NULL, nil_methods);
   e_make_script (&pair_script, NULL, pair_methods);
   e_make_script (&closure_script, closure_exec, closure_methods);
 
-  e_make_selector (&do_read_line, "readLine", 0);
-  e_make_selector (&do_read_char, "readChar", 0);
-  e_make_selector (&do_peek_char, "peekChar", 0);
   e_make_selector (&do_get, "get", 2);
   e_make_selector (&do_put, "put", 2);
 
-  e_stdin = e_make_reader (stdin);
   not_found = e_make_cstring ("not found");
   keyword_quote = make_symbol ("quote");
   keyword_define = make_symbol ("define");
@@ -729,7 +707,16 @@ int
 main (int argc, char **argv)
 {
   e_set_up ();
+  if (2 < argc)
+    e_throw_cstring ("Too many command-line arguments");
+  if (2 == argc)
+    {
+      if (0 == strcmp ("--replay", argv[1]))
+	replay_mode = 1;
+      else
+	e_throw_cstring ("Unknown command-line argument");
+    }
   set_up ();
-  repl (e_stdin, e_stdout, e_stderr);
+  read_eval_print_loop (stdin, e_stdout, e_stderr);
   return 0;
 }
