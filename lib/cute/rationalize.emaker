@@ -1,0 +1,53 @@
+# http://www.math.grin.edu/~stone/events/scheme-workshop/1995/Monday-answers.html
+
+def makeRational := <import:rational>
+
+def zero := makeRational(0)
+def one := makeRational(1)
+
+def truncate(r) :any {
+    r.getNumerator() _/ r.getDenominator()
+}
+
+def frac(r) :any {
+    makeRational(r.getNumerator() % r.getDenominator(), r.getDenominator())
+}
+
+# Pre: 0 < bottom < top
+def simplestInRangeHelper(bottom, top) :any {
+    if (1 == bottom.getDenominator()) {
+        bottom
+    } else {
+        def bottomInt := truncate(bottom)
+        def topInt := truncate(top)
+        if (bottomInt == topInt) {
+            makeRational(bottomInt) + 
+             one.divide(simplestInRangeHelper(one.divide(frac(top)),
+                                              one.divide(frac(bottom))))
+        } else {
+            makeRational(bottomInt + 1)
+        }
+    }
+}
+
+def simplestInRange(bottom, top) :any {
+    if (top < bottom) {
+        simplestInRange(top, bottom)
+    } else if (bottom <=> top) {
+        bottom
+    } else if (zero < bottom) {
+        simplestInRangeHelper(bottom, top)
+    } else if (top < zero) {
+        -simplestInRangeHelper(-top, -bottom)
+    } else {
+        zero
+    }
+}
+
+# Return the simplest rational number within epsilon of x.
+# (XXX open or closed interval?  I'm not sure.)
+# Pre: x and epsilon are rational numbers.
+# TODO: handle float64's
+def rationalize(x, epsilon) :any {
+    simplestInRange(x - epsilon, x + epsilon)
+}
