@@ -58,7 +58,7 @@ def computeNinesValues := makeRecurrence(1,
 )
 
 # Return the smallest positive integer not in the (finite) set of float64s.
-def findMissing(set) :int {
+def findMissing(set) :(int>0) {
     for n in 1..set.size() {
 	if (! set.contains(n.asFloat64())) {
 	    return n
