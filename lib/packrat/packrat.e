@@ -10,51 +10,66 @@
 
 
 # Parse-error info
-# TODO: We probably should make an object instead.
 # TODO: Consolidate 'foo expected' messages
 
-def nullError(i) :any {
-    return [i, [].asSet()]
-}
+def makeParseError(position, complaints) :any {
+    def parseError {
+        to getPosition()   :any { return position }
+        to getComplaints() :any { return complaints }
 
-def failAt(i, msg) :any {
-    return [i, [msg].asSet()]
-}
+        # Return a parse error combining this error and otherError,
+        # picking the most relevant info out of both.
+        to join(otherError) :any {
+            def otherPos := otherError.getPosition()
+            def otherPlaints := otherError.getComplaints()
+            if (position < otherPos || [].asSet() == complaints) {
+                return otherError
+            } else if (otherPos < position || [].asSet() == otherPlaints) {
+                return parseError
+            } else {
+                return makeParseError(position, complaints | otherPlaints)
+	    }
+	}
 
-def joinErrors([i1, msgs1], [i2, msgs2]) :any {
-    if (i1 < i2 || [].asSet() == msgs1) {
-        return [i2, msgs2]
-    } else if (i2 < i1 || [].asSet() == msgs2) {
-        return [i1, msgs1]
-    } else {
-        return [i1, msgs1 | msgs2]
-    }
-}
+        # Write error messages to 'out', assuming this parse error was
+        # created while attempting to parse 'stream'.  (We pass the 
+        # stream in here rather than in the constructor for the sake of
+        # efficiency -- many more parse-error objects are created than
+        # printed.)
+        to complain(stream, out) :void {
+	    def pos := parseError.showPosition(stream)
+	    if ([].asSet() == complaints) {
+		out.println(`$pos: Parse error`)
+	    } else {
+		for msg in complaints {
+		    out.println(`$pos: $msg`)
+		}
+	    }
+        }
 
-def formatPosition(stream, i) :String {
-    var line := 1
-    var column := 1
-    for j in 0..!i {
-        if ('\n' == stream[j]) {
-            line += 1
-            column := 1
-        } else {
-            column += 1
+        to showPosition(stream) :String {
+	    var line := 1
+	    var column := 1
+	    for j in 0..!position {
+		if ('\n' == stream[j]) {
+		    line += 1
+		    column := 1
+		} else {
+		    column += 1
+		}
+	    }
+	    return `$line:$column`
         }
     }
-    # TODO: show positions as filename:line:column 
-    return `$line:$column`
+    return parseError
 }
 
-def showError(stream, [i, msgs], out) :void {
-    def pos := formatPosition(stream, i)
-    if ([].asSet() == msgs) {
-        out.println(`$pos: Parse error`)
-    } else {
-        for msg in msgs {
-            out.println(`$pos: $msg`)
-        }
-    }
+def succeedAt(position) :any {
+    return makeParseError(position, [].asSet())
+}
+
+def failAt(position, complaint) :any {
+    return makeParseError(position, [complaint].asSet())
 }
 
 
@@ -85,7 +100,7 @@ def fail(failure) :any {
 def makeTerminal(c :char) :any {
     def terminal(stream, i) :any {
         if (i < stream.size() && c == stream[i][0]) {
-            return [c, i+1, nullError(i)]
+            return [c, i+1, succeedAt(i)]
         } else {
             return fail(failAt(i, `Expected $c`))
         }
@@ -97,7 +112,7 @@ def makeTerminal(c :char) :any {
 # a different name.
 def yield(result) :any {
     def yielder(stream, i) :any {
-        return [result, i, nullError(i)]
+        return [result, i, succeedAt(i)]
     }
     return yielder
 }
@@ -109,9 +124,9 @@ def then(pe1, peFunc) :any {
         if (null != i1) {
             def [result2, i2, err2] := peFunc(result1)(stream, i1)
             if (null != i2) {
-                return [result2, i2, joinErrors(err1, err2)]
+                return [result2, i2, err1.join(err2)]
             } else {
-                return fail(joinErrors(err1, err2))
+                return fail(err1.join(err2))
             }
         } else {
             return fail(err1)
@@ -129,9 +144,9 @@ def makeChoice2(pe1, pe2) :any {
         } else {
             def [result2, i2, err2] := pe2(stream, i)
             if (null != i2) {
-                return [result2, i2, joinErrors(err1, err2)]
+                return [result2, i2, err1.join(err2)]
             } else {
-                return fail(joinErrors(err1, err2))
+                return fail(err1.join(err2))
             }
         }
     }
@@ -208,7 +223,7 @@ def showParse(pe, string, out) :void {
     if (null != i1) {
         out.println(`Success with result=$result1 and remainder=$i1`)
     } else {
-        showError(stream, err1, out)
+        err1.complain(stream, out)
     }
 }
 
