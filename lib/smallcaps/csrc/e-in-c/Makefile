@@ -19,3 +19,6 @@ lisp.o: lisp.c elib.h
 
 clean:
 	rm -f test.exe lisp.exe *.o
+
+regress:
+	./check-test.sh test-result ./test 

@@ -17,9 +17,35 @@ static e_Selector do_put;
 
 
 static e_Ref
-makeFlexMap_print_on (e_Ref self, e_Ref *args)
+primitive_print_on (e_Ref self, e_Ref *args)
 {
-  e_print (args[0], e_make_cstring ("<makeFlexMap>"));
+  e_print (args[0], e_make_cstring (self.data.cstring));
+  return e_null;
+}
+
+static e_Ref
+make_primitive (const char *name, const char *mverb, e_Exec_Func exec_func)
+{
+  e_Script *script = e_malloc (sizeof *script);
+  e_Method *methods = e_malloc (3 * sizeof methods[0]);
+  methods[0].verb = "__printOn/1";
+  methods[0].exec_func = primitive_print_on;
+  methods[1].verb = mverb;
+  methods[1].exec_func = exec_func;
+  methods[2].verb = NULL;
+  e_make_script (script, NULL, methods);
+  {
+    e_Ref result;
+    result.script = script;
+    result.data.cstring = name;
+    return result;
+  }
+}
+
+static e_Ref
+do_exit (e_Ref self, e_Ref *args)
+{
+  exit (0);
   return e_null;
 }
 
@@ -28,15 +54,6 @@ makeFlexMap_run (e_Ref self, e_Ref *args)
 {
   return e_make_flexmap (5);
 }
-
-static e_Method makeFlexMap_methods[] = {
-  { "run/0", makeFlexMap_run },
-  { "__printOn/1", makeFlexMap_print_on },
-  {NULL}
-};
-static e_Script makeFlexMap_script;
-
-static e_Ref makeFlexMap = { &makeFlexMap_script };
 
 
 static e_Ref e_stdin;
@@ -690,7 +707,6 @@ def_safe (const char *name, e_Ref value)
 static void
 set_up (void)
 {
-  e_make_script (&makeFlexMap_script, NULL, makeFlexMap_methods);
   e_make_script (&makeList_script, makeList_exec, makeList_methods);
   e_make_script (&importer_script, NULL, importer_methods);
   e_make_script (&reader_script, NULL, reader_methods);
@@ -716,9 +732,14 @@ set_up (void)
   def_safe ("null", e_null);
   def_safe ("false", e_false);
   def_safe ("true", e_true);
-  def_safe ("makeFlexMap", makeFlexMap);
+
   def_safe ("list", makeList);
   def_safe ("import", importer);
+
+  def_safe ("makeFlexMap", 
+	    make_primitive ("<makeFlexMap>", "run/0", makeFlexMap_run));
+  def_safe ("exit", 
+	    make_primitive ("<exit>", "run/0", do_exit));
 
   globals = cons (e_make_flexmap (10), safe_env);
 }
