@@ -73,4 +73,42 @@ null
 whee
 >(x get 'another)
 <problem Key not in FlexMap: another>
+>(true and true)
+true
+>(true and false)
+false
+>(false and true)
+false
+>(false and false)
+false
+>(true or true)
+true
+>(true or false)
+true
+>(false or true)
+true
+>(false or false)
+false
+>(true xor true)
+false
+>(true xor false)
+true
+>(false xor true)
+true
+>(false xor false)
+false
+>(false not)
+true
+>(true not)
+false
+>(true pick 1 2)
+1
+>(false pick 1 2)
+2
+>(true and 42)
+<problem Not a boolean: 42>
+>(true or 42)
+<problem Not a boolean: 42>
+>(true xor 42)
+<problem Not a boolean: 42>
 >

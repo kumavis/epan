@@ -60,8 +60,51 @@ boolean_print_on (e_Ref self, e_Ref *args)
   return e_null;
 }
 
+static int
+boolean_value (e_Ref ref)
+{
+  if (!e_is_boolean (ref))
+    e_throw_pair ("Not a boolean", ref);
+  return ref.data.fixnum;
+}
+
+static e_Ref 
+boolean_not (e_Ref self, e_Ref *args) 
+{
+  return e_make_boolean (1 - self.data.fixnum);
+}
+
+static e_Ref 
+boolean_or (e_Ref self, e_Ref *args) 
+{
+  return e_make_boolean (self.data.fixnum | boolean_value (args[0]));
+}
+
+static e_Ref 
+boolean_xor (e_Ref self, e_Ref *args) 
+{
+  return e_make_boolean (self.data.fixnum ^ boolean_value (args[0]));
+}
+
+static e_Ref 
+boolean_and (e_Ref self, e_Ref *args) 
+{
+  return e_make_boolean (self.data.fixnum & boolean_value (args[0]));
+}
+
+static e_Ref 
+boolean_pick (e_Ref self, e_Ref *args) 
+{
+  return args[1 - self.data.fixnum];
+}
+
 static e_Method boolean_methods[] = {
   { "__printOn/1", boolean_print_on },
+  { "not/0", boolean_not },
+  { "and/1", boolean_and },
+  { "or/1", boolean_or },
+  { "xor/1", boolean_xor },
+  { "pick/2", boolean_pick },
   {NULL}
 };
 e_Script e__boolean_script;
