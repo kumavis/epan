@@ -18,7 +18,7 @@ def makeCave(name, neighbors) :any {
 	to insert(thing) {
 	    contents.addElement(thing) 
 	    for c in contents { c.welcome(thing) }
-            # Notice that thing welcomes itself, but that happens to be OK.
+            # Notice that thing welcomes itself -- that happens to be OK.
 	    # FIXME: what if the situation changes inside the loop?
             # We should probably use eventual sends here.
 	}
@@ -57,9 +57,9 @@ def makeThing(self, warning :String) :any {
 	    here := cave 
 	    cave.insert(self)
 	}
-	to welcome(_) { }
-	to meetPit(_) { }
-	to meetWumpus(_) { }
+	to welcome(thing) { }
+	to meetPit(pit) { }
+	to meetWumpus(wumpus) { }
     }
 }
 
@@ -116,6 +116,7 @@ def play([wumpus, startingCave], input, output) {
 	    println(message)
 	    quit()
 	}
+
 	def die(reason) {
 	    println(reason)
 	    goodbye("Ha ha ha - you lose!")
