@@ -38,10 +38,17 @@ def makeCave(name, neighbors) :any {
 	to getName()           :any     { name }
 	to getNeighbors()      :any     { neighbors }
 
-	to getContents()        :any    { contents.diverge() }
+	to getContents()       :any     { contents.diverge() }
 	to insert(thing)                { contents.addElement(thing) }
 	to remove(thing)                { contents.remove(thing) }
 	to contains(candidate) :boolean { contents.contains(candidate) }
+
+	to getHunter()         :any {
+	    for thing in contents {
+		if (thing.isHunter()) { return thing }
+	    }
+	    return null
+	}
     }
 }
 
@@ -60,46 +67,43 @@ def makeThing(self, warning :String) :any {
 	    here := cave 
 	    cave.insert(self)
 	}
+	to isHunter() :boolean { false }
     }
-}
-
-def makeHunter() :any {
-    def hunter extends makeThing(hunter, null) { }
 }
 
 def makeWumpus(prng) :any {
     def wumpus extends makeThing(wumpus, "I smell a wumpus!") {
-	to welcomePlayer(player) {
-	    player.notify("... Oops! Bumped a wumpus!")
+	to welcomeHunter(hunter) {
+	    hunter.notify("... Oops! Bumped a wumpus!")
 	    wumpus.move()
 	}
 	to move() {
 	    def here := wumpus.getLocation()
 	    def candidates := [here] + here.getNeighbors()
 	    wumpus.moveTo(pickRandomElement(prng, candidates))
-# 	    def player := wumpus.getLocation().getPlayer()
-# 	    if (null != player) {
-# 		player.notify("Tsk tsk tsk - wumpus got you!")
-# 		player.die()
-# 	    }
+ 	    def hunter := wumpus.getLocation().getHunter()
+ 	    if (null != hunter) {
+ 		hunter.notify("Tsk tsk tsk - wumpus got you!")
+ 		hunter.die()
+ 	    }
 	}
     }
 }
 
 def makePit() :any {
     def pit extends makeThing(pit, "I feel a draft") {
-	to welcomePlayer(player) {
-	    player.notify("YYYYIIIIEEEE . . . Fell in pit")
-	    player.die()
+	to welcomeHunter(hunter) {
+	    hunter.notify("YYYYIIIIEEEE . . . Fell in pit")
+	    hunter.die()
 	}
     }
 }
 
 def makeBat() :any {
     def bat extends makeThing(bat, "Bats nearby!") {
-	to welcomePlayer(player) {
-	    player.notify("ZAP--super bat snatch! Elsewhereville for you!")
-	    player.teleport()
+	to welcomeHunter(hunter) {
+	    hunter.notify("ZAP--super bat snatch! Elsewhereville for you!")
+	    hunter.teleport()
 	}
     }
 }
@@ -124,7 +128,7 @@ def makeWorld(var cave) :any {
 	    }
 	    cave := neighbor
 	    for h in cave.getContents() {# FIXME: must determine an order
-		h.welcomePlayer(player) # FIXME: what if we move
+		h.welcomeHunter(player) # FIXME: what if we move
 	    }
 	}
     }
@@ -216,7 +220,8 @@ def play(world, input, output) {
 	    answer
 	}
 	
-	def player {
+	def player extends makeThing(player, "You should never see this") {
+	    to isHunter() :boolean     { true }
 	    to notify(message :String) { println(message) }
 	    to die()                   { lose() }
 	    to teleport()              { println("teleporting...") }
@@ -260,6 +265,7 @@ def play(world, input, output) {
 	}
 
 	def playTurn() {
+	    player.moveTo(world.getCave())  # FIXME ugh
 	    describe()
 	    while (true) {
 		def command := ask("Shoot, Move, or Quit (S-M-Q)?")
