@@ -20,68 +20,113 @@
 # define INLINE
 #endif
 
+typedef union e_Data e_Data;
+typedef struct e_Method e_Method;
 typedef struct e_Ref e_Ref;
 typedef struct e_Script e_Script;
-typedef union e_Data e_Data;
-
 typedef struct e_Selector e_Selector;
 
+/* The possible types of state held by a ref.  Each must fit in a single
+   machine word -- if bigger than that, or shared, use a pointer. */
 union e_Data {
-  int fixnum;
-  char chr;			/* FIXME unicode */
-  const char *cstring;
+  int fixnum;			/* small integer */
+  char chr;			/* FIXME use unicode */
+  const char *cstring;		/* null-terminated C string */
   FILE *file_ptr;
-  e_Ref *refs;
-  void *other;
+  e_Ref *refs;			/* an array, size determined by the script */
+  void *other;			/* anything else */
 };
 
+/* A ref is a reference to an E object, represented by a fat pointer:
+   the first part, the script, determines the object's behavior, while
+   the second part determines its state, as interpreted by the
+   script. 
+
+   In general, we may assume that everything a ref points to
+   (transitively) has indefinite extent except where otherwise
+   indicated.  Indefinite extent means it's stored statically or in
+   the GCed heap, not on the stack. */
 struct e_Ref {
   e_Script *script;
   e_Data data;
 };
 
-struct e_Selector {
-  const char *verb;		/* mangled and interned */
-  int arity;
-};
-
+/* An exec func is the C code underlying a method.  'args' is an array
+   of arguments of length equal to the method's arity.  The array may
+   be allocated on the stack rather than the heap, so you must assume
+   it may be of unchecked dynamic extent.  (But each individual arg is
+   an ordinary garbage-collected ref.) */
 typedef e_Ref e_Exec_Func (e_Ref self, e_Ref *args);
 
-typedef struct e_Method e_Method;
+/* The C code handling a call. */
+typedef e_Ref e_Call_Func (e_Ref self, e_Selector *selector, e_Ref *args);
+
+/* The behavior of a ref. */
+struct e_Script {
+  int num_methods;
+  e_Method *methods;		/* an array of length num_methods */
+  e_Call_Func *opt_otherwise;
+  /* TODO: add a send function, etc?  check the enative code */
+};
+
+/* A method bundles a mangled and interned verb with its behavior.
+   Mangled: for example, "add/1" for a method called like foo.add(bar).  
+   The "/1" part gives its arity (that is, the number of parameters).
+   Interned: uniquified by e_intern(), and so may be compared with ==.
+
+   For our purposes at the moment we don't care about the string
+   encoding -- we just treat it as a byte vector.  But we'll want to
+   nail it down later to use UTF8 or something. 
+
+   Note that we can't represent a verb with a null character inside it
+   -- could that be a problem? */
 struct e_Method {
-  const char *verb;		/* mangled and interned */
+  const char *verb;
   e_Exec_Func *exec_func;
 };
 
-typedef e_Ref e_Call_Func (e_Ref self, e_Selector *selector, e_Ref *args);
-
-struct e_Script {
-  int num_methods;
-  e_Method *methods;
-  e_Call_Func *opt_otherwise;
+/* A selector is the type of a message in a call or a send. */
+struct e_Selector {
+  const char *verb;
+  int arity;			/* Redundantly held for convenience */
+  /* TODO: enative has stuff here for call-site caching, etc. */
 };
 
 
-const char *
-e_string_copy (const char *string);
+/* Initialize *script. 
+   'methods' is a an array terminated by an entry with a verb of NULL.
+   In initializing, we intern the verbs in place. */
+void e_make_script (e_Script *script, 
+		    e_Call_Func *opt_otherwise, 
+		    e_Method *methods);
 
-void
-e_raise (const char *complaint, e_Ref irritant);
+/* Return 'verb' as mangled and interned according to 'arity'. */
+const char *e_mangle (const char *verb, int arity);
 
-void
-e_raise_cstring (const char *cstring);
+/* Return a new problem. */
+e_Ref e_make_problem (const char *complaint, e_Ref irritant);
 
-void
-e_raise_errno (void);
+/* Return a heap-allocated copy of a C string. */
+const char *e_string_copy (const char *string);
 
-e_Ref
-e_call (e_Ref receiver, e_Selector *selector, e_Ref *args);
+/* Throw a problem.  'complaint' must have indefinite extent. */
+void e_raise (const char *complaint, e_Ref irritant);
 
-void
-e_make_selector (e_Selector *selector, const char *verb, int arity);
+/* Throw 'cstring' as a problem, converting it into an E string. */
+void e_raise_cstring (const char *cstring);
+
+/* Throw an error according to the last C library error code in errno. */
+void e_raise_errno (void);
+
+/* Perform a call. */
+e_Ref e_call (e_Ref receiver, e_Selector *selector, e_Ref *args);
+
+/* Make a selector. */
+void e_make_selector (e_Selector *selector, const char *verb, int arity);
 
 
-/* Pre: selector has arity 0 */
+/* Perform a call with no arguments. 
+   Pre: selector has arity 0 */
 static INLINE e_Ref
 e_call_0 (e_Ref receiver, e_Selector *selector)
 {
@@ -105,21 +150,39 @@ e_call_2 (e_Ref receiver, e_Selector *selector, e_Ref arg1, e_Ref arg2)
 }
 
 
+/* Various types of objects.
+   Often we'd like to declare variables as const, but we can't because
+   we need to assign to initialize them.  Yay for C.  (TODO: Hm, maybe we
+   can const them and only have to assign to the script objects...)
+   Also, we'll need to revisit a lot of them -- we're kind of hacking
+   them up just to get something working, not really making a serious
+   ELib here. */
+
+#define e_def_type_predicate(pred_name, script_name) \
+  static INLINE int                      \
+  pred_name (e_Ref ref)                  \
+  {                                      \
+    return &(script_name) == ref.script; \
+  }
+
+
+/* The null object */
+
 extern e_Ref e_null;
 
 extern e_Script e_null_script;
 
-static INLINE int
-is_null (e_Ref ref)
-{
-  return &e_null_script == ref.script;
-}
+e_def_type_predicate (is_null, e_null_script)
 
+
+/* Booleans */
 
 extern e_Script e_boolean_script;
 
 extern e_Ref e_true, e_false;
 
+
+/* Files */
 
 extern e_Ref e_stdout;
 extern e_Ref e_stderr;
@@ -135,8 +198,12 @@ e_make_writer (FILE *fp)
   return ref;
 }
 
+
+/* C strings */
+
 extern e_Script e_cstring_script;
 
+/* Pre: 'cstring' is immutable and of indefinite extent. */
 static INLINE e_Ref
 e_make_cstring (const char *cstring)
 {
@@ -145,6 +212,9 @@ e_make_cstring (const char *cstring)
   ref.data.cstring = cstring;
   return ref;
 }
+
+
+/* Characters */
 
 extern e_Script e_char_script;
 
@@ -156,6 +226,9 @@ e_make_char (char chr)
   ref.data.chr = chr;
   return ref;
 }
+
+
+/* Small integers */
 
 extern e_Script e_fixnum_script;
 
@@ -176,6 +249,22 @@ e_get_fixnum (int *value, e_Ref ref)
   *value = ref.data.fixnum;
   return 1;
 }
+
+
+/* Flexmaps */
+
+e_Ref e_make_flexmap (int initial_size);
+
+extern e_Script e_flexmap_script;
+
+e_def_type_predicate (is_flexmap, e_flexmap_script)
+
+
+/* TODO: ??? */
+e_Ref *e_make_vector (int size);
+
+
+/* Printing */
 
 extern e_Selector e_do_print_on;
 extern e_Selector e_do_print;
@@ -199,40 +288,35 @@ e_print_on (e_Ref ref, e_Ref out)
   return e_call_1 (ref, &e_do_print_on, out);
 }
 
-void e_make_script (e_Script *script, 
-		    e_Call_Func *opt_otherwise, 
-		    e_Method *methods);
 
+/* Interning uniquifies C strings. */
+
+/* We must call e_set_up_interner() before any e_intern() calls. */
 void e_set_up_interner (void);
+
+/* Return the string's unique representative.  'string' must be
+   immutable and of indefinite extent, because it might end up as the
+   representative.  Thus you must treat the return value the same
+   way. */
 const char *e_intern (const char *string);
 
+
+/* Allocate space on the GC'd heap. */
 void *e_malloc (size_t size);
+
+/* Allocate space on the GC'd heap for an object that will have no
+   pointers (useful for efficiency -- this tells the GC it won't have
+   to trace it). */
 void *e_malloc_atomic (size_t size);
 
+/* Initialize the E system.  Must be called before any other e_foo()
+   functions (except you may call the interner functions first, if you
+   wish -- actually no you can't, because they might raise an
+   exception.  TODO: so just privatize e_set_up_interner.). */
 void e_set_up (void);
 
 
-const char *
-e_mangle (const char *verb, int arity);
-
-e_Ref
-e_make_problem (const char *complaint, e_Ref irritant);
-
-
-e_Ref
-e_make_flexmap (int initial_size);
-
-#define e_def_type_predicate(pred_name, script_name) \
-  static INLINE int                      \
-  pred_name (e_Ref ref)                  \
-  {                                      \
-    return &(script_name) == ref.script; \
-  }
-
-extern e_Script e_flexmap_script;
-
-e_def_type_predicate (is_flexmap, e_flexmap_script)
-
+/* TODO: this is way oversimplified */
 static INLINE int
 e_same (e_Ref ref1, e_Ref ref2)
 {
@@ -240,13 +324,19 @@ e_same (e_Ref ref1, e_Ref ref2)
     ref1.data.fixnum == ref2.data.fixnum;
 }
 
-e_Ref *
-e_make_vector (int size);
 
-
-
-/* Exception handling macros. */
-
+/* Exception handling macros
+   Usage:
+      e_Ctx frame;
+      e_TRY(&frame) {
+          stuff_to_try();
+      } e_EXCEPT(&frame) {
+          somehow_handle(e_raised_problem);
+      }
+      e_POP_TRY(&frame);
+   If the somehow_handle() code itself throws anything, you need
+   to put the e_POP_TRY() first before it has a chance to do that.
+*/
 typedef struct e_Ctx e_Ctx;
 
 struct e_Ctx {		      /* Chain of exception handlers */

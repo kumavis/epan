@@ -12,6 +12,7 @@
 e_Ctx *e_ctx;
 e_Ref e_raised_problem;
 
+/* Complain and exit. */
 static void
 die (e_Ref problem)
 {
@@ -21,6 +22,7 @@ die (e_Ref problem)
   exit (1);
 }
 
+/* Throw a problem. */
 static void
 really_raise (e_Ref problem)
 {
@@ -76,14 +78,6 @@ e_malloc (size_t size)
   return p;
 }
 
-static e_Ref
-otherwise_nothing (e_Ref self, e_Selector *selector, e_Ref *args)
-{
-  /*  e_print_on (self, e_stderr);*/
-  e_raise ("Unknown method", e_make_cstring (selector->verb));
-  return self;			/* appease the compiler */
-}
-
 e_Ref
 e_call (e_Ref receiver, e_Selector *selector, e_Ref *args)
 {
@@ -93,6 +87,15 @@ e_call (e_Ref receiver, e_Selector *selector, e_Ref *args)
     if (script->methods[i].verb == selector->verb)
       return script->methods[i].exec_func (receiver, args);
   return script->opt_otherwise (receiver, selector, args);
+}
+
+/* Default behavior for an object with an 'otherwise' call func.
+   TODO: Miranda methods */
+static e_Ref
+otherwise_nothing (e_Ref self, e_Selector *selector, e_Ref *args)
+{
+  e_raise ("Unknown method", e_make_cstring (selector->verb));
+  return self;			/* appease the compiler */
 }
 
 void

@@ -14,10 +14,12 @@ struct Symbol {
   Symbol *next;			/* Hash bucket list link */
 };
 
+/* The hash table */
 enum { num_buckets = 128 };
-
 static Symbol *buckets[num_buckets];
 
+/* Return the symbol named 'string', if it's in the hash table, or
+   NULL otherwise. */
 static Symbol *
 find (Symbol *symbol, const char *string)
 {
