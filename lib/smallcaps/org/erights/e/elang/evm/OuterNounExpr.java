@@ -94,8 +94,9 @@ public class OuterNounExpr extends TopNounExpr {
     }
 
     public void compile(int operation, SmallcapsEmitter emitter) {
+        /* XXX why the hell did I think this?
         T.require(operation != SmallcapsEmitter.OP_ASSIGN,
-                  "Can't assign to an outer");
+                  "Can't assign to an outer"); */
         emitter.emitVariable(operation, SmallcapsEmitter.ADDR_OUTER_SLOT, myIndex);
     }
 

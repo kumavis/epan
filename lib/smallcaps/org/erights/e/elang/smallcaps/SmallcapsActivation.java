@@ -799,7 +799,9 @@ public class SmallcapsActivation implements SmallcapsOps {
                 }
             case OP_SLOT + ADDR_LITERAL:
                 {
-                    T.fail("XXX unimplemented OP_SLOT");
+                    Object value = GlobalLiterals.THE_ONE.get(readWholeInt());
+                    Slot slot = FinalSlotMaker.THE_ONE.makeSlot(value, null);
+                    push(slot);
                     break;
                 }
 
