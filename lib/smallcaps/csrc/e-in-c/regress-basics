@@ -111,4 +111,40 @@ false
 <problem Not a boolean: 42>
 >(true xor 42)
 <problem Not a boolean: 42>
+>(#\A asInteger)
+65
+>(#\A add 1)
+'B'
+>(#\A add #\A)
+<problem Not a small integer: 'A'>
+>(#\A add 2000000000)
+Out of range
+>(#\A subtract -1)
+'B'
+>(#\B subtract #\A)
+1
+>(#\a next)
+'b'
+>(#\b previous)
+'a'
+>(define z (#\a subtract (#\a asInteger)))
+'\u0'
+>(z previous)
+'\u0'
+>(#\a max #\b)
+'b'
+>(#\a min #\b)
+'a'
+>(#\' escaped)
+\'
+>(#\a escaped)
+a
+>(#\a compareTo #\c)
+-2
+>#\'
+'\''
+>(z escaped)
+\u0
+>(#\a compareTo #\b)
+-1
 >

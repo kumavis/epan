@@ -178,6 +178,7 @@ e_call_2 (e_Ref receiver, e_Selector *selector, e_Ref arg1, e_Ref arg2)
   }
 
 /* TODO: similar macro for constructors */
+/* TODO: similar macro for immediate-value extractors (char_value etc.) */
 
 
 /* The null object */

@@ -60,7 +60,7 @@ boolean_print_on (e_Ref self, e_Ref *args)
   return e_null;
 }
 
-static int
+static INLINE int
 boolean_value (e_Ref ref)
 {
   if (!e_is_boolean (ref))
@@ -112,15 +112,149 @@ e_Script e__boolean_script;
 e_Ref e_true, e_false;
 
 
+static INLINE int
+fixnum_value (e_Ref ref)
+{
+  if (!e_is_fixnum (ref))
+    e_throw_pair ("Not a small integer", ref);
+  return ref.data.fixnum;
+}
+
+#define MAX_CHAR 255		/* XXX unicode */
+
+static INLINE int
+char_value (e_Ref ref)
+{
+  if (!e_is_char (ref))
+    e_throw_pair ("Not a char", ref);
+  return ref.data.chr;
+}
+
+static e_Ref 
+char_add (e_Ref self, e_Ref *args) 
+{
+  int sum = self.data.chr + fixnum_value (args[0]);
+  if (sum < 0 || MAX_CHAR < sum)
+    e_throw_cstring ("Out of range");
+  return e_make_char (sum);
+}
+
+static e_Ref 
+char_subtract (e_Ref self, e_Ref *args) 
+{
+  if (e_is_fixnum (args[0]))
+    {
+      int diff = self.data.chr - fixnum_value (args[0]);
+      if (diff < 0 || MAX_CHAR < diff)
+	e_throw_cstring ("Out of range");
+      return e_make_char (diff);
+    }
+  else if (e_is_char (args[0]))
+    {
+      int diff = self.data.chr - char_value (args[0]);
+      return e_make_fixnum (diff);
+    }
+  else
+    {
+      e_throw_pair ("Bad argument type", args[0]);
+      return e_null;
+    }
+}
+
+static e_Ref 
+char_as_integer (e_Ref self, e_Ref *args) 
+{
+  return e_make_fixnum (self.data.chr);
+}
+
+static e_Ref 
+char_compare_to (e_Ref self, e_Ref *args) 
+{
+  int a = self.data.chr;
+  int b = char_value (args[0]);
+  return e_make_fixnum (a - b);
+}
+
+static e_Ref 
+char_escaped (e_Ref self, e_Ref *args) 
+{
+  const char *result = NULL;
+  int c = self.data.chr;
+  switch (c)
+    {
+    case '\b': result = "\\b"; break;
+    case '\t': result = "\\t"; break;
+    case '\n': result = "\\n"; break;
+    case '\f': result = "\\f"; break;
+    case '\r': result = "\\r"; break;
+    case '\"': result = "\\\""; break;
+    case '\'': result = "\\'"; break;
+    case '\\': result = "\\\\"; break;
+    default:
+      {
+	char buf[20];
+	if (c < 32 || 255 < c)
+	  sprintf (buf, "\\u%x", c);
+	else
+	  sprintf (buf, "%c", c);
+	result = e_string_copy (buf);
+      }
+    }
+  return e_make_cstring (result);
+}
+
+static e_Ref 
+char_max (e_Ref self, e_Ref *args) 
+{
+  e_Ref arg = args[0];
+  return self.data.chr < char_value (arg) ? arg : self;
+}
+
+static e_Ref 
+char_min (e_Ref self, e_Ref *args) 
+{
+  e_Ref arg = args[0];
+  return self.data.chr < char_value (arg) ? self : arg;
+}
+
+static e_Ref 
+char_next (e_Ref self, e_Ref *args) 
+{
+  int c = self.data.chr + 1;
+  if (MAX_CHAR < c)
+    c = MAX_CHAR;		/* XXX throw error instead? */
+  return e_make_char (c);
+}
+
+static e_Ref 
+char_previous (e_Ref self, e_Ref *args) 
+{
+  int c = self.data.chr - 1;
+  if (c < 0)
+    c = 0;
+  return e_make_char (c);
+}
+
 static e_Ref 
 char_print_on (e_Ref self, e_Ref *args) 
 {
-  e_print (args[0], self);
+  e_print (args[0], e_make_cstring ("'"));
+  e_print (args[0], char_escaped (self, NULL));
+  e_print (args[0], e_make_cstring ("'"));
   return e_null;
 }
 
 static e_Method char_methods[] = {
   { "__printOn/1", char_print_on },
+  { "add/1", char_add },
+  { "asInteger/0", char_as_integer },
+  { "escaped/0", char_escaped },
+  { "max/1", char_max },
+  { "min/1", char_min },
+  { "next/0", char_next },
+  { "previous/0", char_previous },
+  { "subtract/1", char_subtract },
+  { "compareTo/1", char_compare_to },
   {NULL}
 };
 e_Script e__char_script;
@@ -134,8 +268,6 @@ writer_print (e_Ref self, e_Ref *args)
 
   if (&e__cstring_script == arg.script)
     fprintf (fp, "%s", arg.data.cstring);
-  else if (&e__char_script == arg.script)
-    fprintf (fp, "%c", arg.data.chr);
   else
     e_print_on (args[0], self);
 
@@ -297,7 +429,7 @@ problem_print_on (e_Ref self, e_Ref *args)
 {
   e_Ref out = args[0];
   e_print (out, e_make_cstring ("<problem "));
-  e_print_on (self.data.refs[0], out);
+  e_print (out, self.data.refs[0]);
   e_print (out, e_make_cstring (": "));
   e_print_on (self.data.refs[1], out);
   e_print (out, e_make_cstring (">"));

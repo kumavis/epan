@@ -309,7 +309,6 @@ symbol_name (e_Ref ref)
 }
 
 
-
 /* Read a symbol or number. */
 static e_Ref
 read_atom (FILE *in, int c)
@@ -337,6 +336,21 @@ read_atom (FILE *in, int c)
     else
       return make_symbol (token);
   }
+}
+
+static e_Ref
+read_hash (FILE *in)
+{
+  int c;
+  c = read_char (in);
+  if (EOF == c)
+    e_throw_cstring ("Unexpected EOF in input");
+  if ('\\' != c)
+    e_throw_pair ("Unexpected character in input", e_make_char (c));
+  c = read_char (in);
+  if (EOF == c)
+    e_throw_cstring ("Unexpected EOF in input");
+  return e_make_char (c);
 }
 
 /*
@@ -400,6 +414,8 @@ read (FILE *in)
     case ')':	
       e_throw_cstring ("')' without matching '('"); 
       return nil;
+    case '#':
+      return read_hash (in);
     default:
       if (strchr ("\"#[]{}", c)) 
 	e_throw_cstring ("Character reserved for future extensions");
@@ -583,6 +599,9 @@ eval (e_Ref expr, e_Ref env)
 		    car (rest),
 		    eval_each (cdr (rest), env));
     }
+
+  if (e_is_char (expr))
+    return expr;
 
   e_throw_pair ("Don't know how to eval", expr);
   return e_null;		/* appease the compiler */
