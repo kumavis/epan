@@ -323,8 +323,7 @@ read_atom (FILE *in, int c)
       *scan++ = (char) read_char (in);
     }
   *scan = '\0';
-  /*FIXME  printf ("[%d %d %d]\n", token[0], token[1], token[2]); */
-  {	/* try to convert it to a number */
+  {	/* try to convert it to a fixnum */
     char *end;
     int number = (errno = 0, strtol (token, &end, 10));
     if (end == scan)
@@ -333,9 +332,18 @@ read_atom (FILE *in, int c)
 	  e_throw_errno ();
 	return e_make_fixnum (number);
       }
-    else
-      return make_symbol (token);
   }
+  {	/* try to convert it to a float64 */
+    char *end;
+    double number = (errno = 0, strtod (token, &end));
+    if (end == scan)
+      {
+	if (ERANGE == errno)
+	  e_throw_errno ();
+	return e_make_float64 (number);
+      }
+  }
+  return make_symbol (token);
 }
 
 static e_Ref
@@ -601,6 +609,9 @@ eval (e_Ref expr, e_Ref env)
     }
 
   if (e_is_char (expr))
+    return expr;
+
+  if (e_is_float64 (expr))
     return expr;
 
   e_throw_pair ("Don't know how to eval", expr);

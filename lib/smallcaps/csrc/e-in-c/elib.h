@@ -48,9 +48,10 @@ typedef struct e_Selector e_Selector;
    machine word -- if bigger than that, or shared, use a pointer. */
 union e_Data {
   int fixnum;			/* small integer */
-  char chr;			/* FIXME use unicode */
+  unsigned char chr;		/* FIXME use unicode */
   const char *cstring;		/* null-terminated C string */
   FILE *file_ptr;
+  double *float64;
   e_Ref *refs;			/* an array, size determined by the script */
   void *other;			/* anything else */
 };
@@ -277,6 +278,24 @@ e_get_fixnum (int *value, e_Ref ref)
     return 0;
   *value = ref.data.fixnum;
   return 1;
+}
+
+
+/* Float64 */
+
+extern e_Script e__float64_script;
+
+e_def_type_predicate (e_is_float64, e__float64_script)
+
+static INLINE e_Ref 
+e_make_float64 (double value)
+{
+  e_Ref ref;
+  double *p = e_malloc_atomic (sizeof *p);
+  *p = value;
+  ref.script = &e__float64_script;
+  ref.data.float64 = p;
+  return ref;
 }
 
 

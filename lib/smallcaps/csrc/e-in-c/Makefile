@@ -6,7 +6,7 @@ ofiles := invoke.o prim.o intern.o
 all: lisp.exe test.exe 
 
 lisp.exe: $(ofiles) lisp.o
-	$(CC) -o lisp $(ofiles) lisp.o -lgc
+	$(CC) -o lisp $(ofiles) lisp.o -lgc -lm
 
 test.exe: $(ofiles) test.o
 	$(CC) -o test $(ofiles) test.o -lgc
