@@ -251,6 +251,10 @@ e_get_fixnum (int *value, e_Ref ref)
 }
 
 
+/* Return a new array of 'size' elements, all initially null. */
+e_Ref *e_make_array (int size);
+
+
 /* Flexmaps */
 
 e_Ref e_make_flexmap (int initial_size);
@@ -258,10 +262,6 @@ e_Ref e_make_flexmap (int initial_size);
 extern e_Script e_flexmap_script;
 
 e_def_type_predicate (is_flexmap, e_flexmap_script)
-
-
-/* TODO: ??? */
-e_Ref *e_make_array (int size);
 
 
 /* Printing */
@@ -330,10 +330,10 @@ e_same (e_Ref ref1, e_Ref ref2)
       e_Ctx frame;
       e_TRY(&frame) {
           stuff_to_try();
+          e_POP_TRY(&frame);
       } e_EXCEPT(&frame) {
           somehow_handle(e_thrown_problem);
       }
-      e_POP_TRY(&frame);
    If the somehow_handle() code itself throws anything, you need
    to put the e_POP_TRY() first before it has a chance to do that.
 */
