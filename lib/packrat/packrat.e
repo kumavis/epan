@@ -2,9 +2,8 @@
 # found at http://www.opensource.org/licenses/mit-license.html
 
 # A basic implementation of packrat parsing: we use combinators
-# directly instead of parsing a grammar sublanguage, there's no error
-# reporting/recovery, and it's slow.  OTOH we do memoize it so parsing
-# is always O(n).
+# directly instead of parsing a grammar sublanguage, error reporting
+# is very crude, there's no error recovery, and it's slow.
 
 # See http://www.pdos.lcs.mit.edu/~baford/packrat/thesis/
 # for the theory.
@@ -15,7 +14,7 @@
 # TODO: Actually use these in the parser.
 # TODO: 'foo expected' messages
 
-def nullError(stream, i) :any {
+def nullError(i) :any {
     return [i, [].asSet()]
 }
 
@@ -51,10 +50,10 @@ def formatPosition(stream, i) :String {
 def showError(stream, [i, msgs], out) :void {
     def pos := formatPosition(stream, i)
     if ([].asSet() == msgs) {
-        out.println(`$i: Parse error`)
+        out.println(`$pos: Parse error`)
     } else {
         for msg in msgs {
-            out.println(`$i: $msg`)
+            out.println(`$pos: $msg`)
         }
     }
 }
@@ -65,8 +64,9 @@ def showError(stream, [i, msgs], out) :void {
 # PE stands for Parsing Expression: anything built by these
 # combinators.  Each PE takes a stream and a position in the stream
 # and looks for some pattern starting at that position.  It returns a
-# pair of a parsed value and the index of the tail after the pattern,
-# if found, or null otherwise.  May add to the stream's memo table.
+# tuple [value, position, errors] with the parsed value and the index
+# of the tail after the pattern, if found; or value and position are
+# null otherwise.  May add to the stream's memo table.
 # 
 # We represent a stream as a list of character/memo-table pairs.
 # There's an extra sentinel element at the end that holds the memo
@@ -78,13 +78,17 @@ def showError(stream, [i, msgs], out) :void {
 # probably work on grammars expressed in a DSL as quasiliterals, or
 # else with a yacc-style interface.
 
+def fail(failure) :any {
+    return [null, null, failure]
+}
+
 # Match one literal character, C, and advance past it on success.
 def makeTerminal(c :char) :any {
     def terminal(stream, i) :any {
         if (i < stream.size() && c == stream[i][0]) {
-            return [c, i+1]
+            return [c, i+1, nullError(i)]
         } else {
-            return null
+            return fail(failAt(i, `Expected $c`))
         }
     }
     return terminal
@@ -94,7 +98,7 @@ def makeTerminal(c :char) :any {
 # a different name.
 def yield(result) :any {
     def yielder(stream, i) :any {
-        return [result, i]
+        return [result, i, nullError(i)]
     }
     return yielder
 }
@@ -102,10 +106,16 @@ def yield(result) :any {
 # The monadic 'bind' operator, also renamed for the same reason.
 def then(pe1, peFunc) :any {
     def monad(stream, i) :any {
-        if (pe1(stream, i) =~ [result1, i1]) {
-            return peFunc(result1)(stream, i1)
+        def [result1, i1, err1] := pe1(stream, i)
+        if (null != i1) {
+            def [result2, i2, err2] := peFunc(result1)(stream, i1)
+            if (null != i2) {
+                return [result2, i2, joinErrors(err1, err2)]
+            } else {
+                return fail(joinErrors(err1, err2))
+            }
         } else {
-            return null
+            return fail(err1)
         }
     }
     return monad
@@ -114,8 +124,17 @@ def then(pe1, peFunc) :any {
 # Match what PE1 or PE2 matches, trying them in order; advance correspondingly.
 def makeChoice2(pe1, pe2) :any {
     def choice2(stream, i) :any {
-        def pair1 := pe1(stream, i)
-        return if (null != pair1) { pair1 } else { pe2(stream, i) }
+        def [result1, i1, err1] := pe1(stream, i)
+        if (null != i1) {
+            return [result1, i1, err1]
+        } else {
+            def [result2, i2, err2] := pe2(stream, i)
+            if (null != i2) {
+                return [result2, i2, joinErrors(err1, err2)]
+            } else {
+                return fail(joinErrors(err1, err2))
+            }
+        }
     }
     return choice2
 }
@@ -134,21 +153,30 @@ def makeNonterminal(name, pe) :any {
 }
 
 # Match what PE matches and return the same result, but without
-# advancing the input stream.
+# consuming any input.
 # TESTME
 def makeLookahead(pe) :any {
     def lookahead(stream, i) :any {
-        def pair1 := pe(stream, i)
-        return if (null != pair1) { pair1 } else { null }
+        def [result1, i1, err1] := pe(stream, i)
+        if (null != i1) {
+            return [result1, i, err1]
+        } else {
+            return [null, null, err1]
+        }
     }
     return lookahead
 }
 
-# Succeed when PE fails, and vice-versa.
+# Succeed (without consuming input) when PE fails, and vice-versa.
 # TESTME
 def makeNot(pe) :any {
     def not(stream, i) :any {
-        return if (null != pe(stream, i)) { null } else { [null, i] }
+        def [result1, i1, err1] := pe(stream, i)
+        if (null != i1) {
+            return [null, null, err1]
+        } else {
+            return [null, i, err1]
+        }
     }
     return not
 }
@@ -171,10 +199,17 @@ def parse(pe, string) :any {
 
 # Return true iff pe parses the whole input string.
 def fullParse(pe, string) :boolean {
-    if (parse(pe, string) =~ [result, i]) {
-        return i == string.size()
+    def [result1, i1, err1] := parse(pe, string)
+    return null != i1 && i1 == string.size()
+}
+
+def showParse(pe, string, out) :void {
+    def stream := makeStream(string)
+    def [result1, i1, err1] := pe(stream, 0)
+    if (null != i1) {
+        out.println(`Success with result=$result1 and remainder=$i1`)
     } else {
-        return false
+        showError(stream, err1, out)
     }
 }
 
@@ -260,12 +295,8 @@ bind d :=
 
 def test() {
     def sampleInput := "(12-3)xyz"
-    # This succeeds with 9 as the result and "xyz" as the unparsed leftover:
-    println(parse(e, sampleInput))
-    # This fails because there's a leftover ("xyz"):
-    println(fullParse(e, sampleInput))
-    # This succeeds:
-    println(fullParse(e, "(12-3)"))
+    showParse(e, sampleInput, stdout)     # Succeeds
+    showParse(e, "(12-x)", stdout)        # Reports an error
 }
 
 test()
