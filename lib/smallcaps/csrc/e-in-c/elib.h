@@ -166,12 +166,9 @@ e_call_2 (e_Ref receiver, e_Selector *selector, e_Ref arg1, e_Ref arg2)
 
 
 /* Various types of objects.
-   Often we'd like to declare variables as const, but we can't because
-   we need to assign to initialize them.  Yay for C.  (TODO: Hm, maybe we
-   can const them and only have to assign to the script objects...)
-   Also, we'll need to revisit a lot of them -- we're kind of hacking
-   them up just to get something working, not really making a serious
-   ELib here. */
+   We'll need to revisit a lot of them -- we're kind of hacking them
+   up just to get something working, not really making a serious ELib
+   here. */
 
 #define e_def_type_predicate(pred_name, script_name) \
   static INLINE int                      \
@@ -183,9 +180,9 @@ e_call_2 (e_Ref receiver, e_Selector *selector, e_Ref arg1, e_Ref arg2)
 
 /* The null object */
 
-extern e_Ref e_null;
-
 extern e_Script e__null_script;
+
+extern e_Ref e_null;
 
 e_def_type_predicate (e_is_null, e__null_script)
 
