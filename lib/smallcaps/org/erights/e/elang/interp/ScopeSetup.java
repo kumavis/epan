@@ -20,6 +20,7 @@ Contributor(s): ______________________________________.
 */
 
 import org.capml.quasi.XMLQuasiParser;
+import org.erights.e.elang.evm.EExpr;
 import org.erights.e.elang.scope.OuterScope;
 import org.erights.e.elang.scope.Scope;
 import org.erights.e.elang.smallcaps.SmallcapsTester;
@@ -194,9 +195,23 @@ public abstract class ScopeSetup {
         sm.init("safeScope", safeScopeVow);                 // not uconstant
         sm.init("import__uriGetter", importerVow);          // not uconstant!!
 
+        Object[] smallcapsPromise = Ref.promise();
+        Ref smallcapsVow = (Ref)smallcapsPromise[0];
+        Resolver smallcapsResolver = (Resolver)smallcapsPromise[1];
+        sm.init("smallcaps__uriGetter", smallcapsVow);
+
         OuterScope safeScope = sm.scope(fqnPrefix);
         safeScopeResolver.resolve(safeScope);
         importerResolver.resolve(new LoaderImpl(safeScope));
+
+        smallcapsResolver.resolve(
+          new LoaderImpl(safeScope, null, 
+            new LoaderImpl.Evaluator() {
+                public Object eval(EExpr eExpr, Scope scope) {
+                    return SmallcapsTester.THE_ONE.compile(eExpr, scope).eval(scope);
+                }
+            }));
+
         return sm;
     }
 
